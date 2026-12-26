@@ -220,9 +220,35 @@ def search_documents_endpoint(q: str = Query(...), deal_id: Optional[int] = Quer
 # --------------------------------------------------------------------------- #
 def _eur(value: Any) -> str:
     try:
-        return f"€{round(float(value)):,}".replace(",", ".")
+        return f"€{round(float(value)):,}"
     except (TypeError, ValueError):
         return "n/a"
+
+
+_DOC_WORDS = (
+    "data room", "data-room", "dataroom", "document", "documents", "file", "files",
+    "pdf", "contract", "contracts", "report", "concentration", "working capital",
+    "add-back", "add back", "addback", "receivables", "inventory",
+)
+_PIPELINE_WORDS = (
+    "pipeline", "deal", "deals", "portfolio", "status", "summar", "overview",
+    "stage", "score", "sourced", "screened", "diligence", "ic", "passed",
+)
+_ALERT_WORDS = ("alert", "alerts", "ebitda", "budget", "variance", "kpi", "missed", "below")
+
+
+def _clean_excerpt(text: str, limit: int = 300) -> str:
+    """Turn a stored chunk into one tidy paragraph (no rule lines, no newlines)."""
+    lines: List[str] = []
+    for raw in (text or "").splitlines():
+        line = " ".join(raw.split())
+        if not line or set(line) <= {"=", "-", "_", "*", "#"}:
+            continue
+        lines.append(line)
+    out = " ".join(lines)
+    if len(out) > limit:
+        out = out[: limit - 1].rsplit(" ", 1)[0] + "…"
+    return out
 
 
 def _compose_mock_chat_answer(
@@ -232,9 +258,22 @@ def _compose_mock_chat_answer(
     snapshot_lines: List[str],
     audit_lines: List[str],
 ) -> str:
-    """Deterministic, grounded chat answer used only in MOCK_MODE."""
+    """Deterministic, grounded chat answer used only in MOCK_MODE.
+
+    Leads with the most relevant source: the deal record when a deal is selected,
+    the data-room excerpt for document questions, or the pipeline snapshot.
+    """
     q = message.lower()
     parts: List[str] = []
+    wants_docs = any(k in q for k in _DOC_WORDS)
+    wants_pipeline = any(k in q for k in _PIPELINE_WORDS)
+    wants_alerts = any(k in q for k in _ALERT_WORDS)
+    wants_audit = "audit" in q
+
+    def add_chunk_quotes() -> None:
+        parts.append("From the data room:")
+        for c in chunks[:2]:
+            parts.append(f"• {_clean_excerpt(c['content'])} [{c['citation']}]")
 
     if deal:
         parts.append(
@@ -253,8 +292,9 @@ def _compose_mock_chat_answer(
                 f"IC view: {ic['summary']} Red-team recommendation: "
                 f"{red.get('recommendation', 'n/a')}."
             )
+        if chunks and (wants_docs or not wants_pipeline):
+            add_chunk_quotes()
     else:
-        wants_alerts = any(k in q for k in ("alert", "ebitda", "budget", "variance", "kpi", "portfolio"))
         if wants_alerts:
             alert_lines = []
             for k in db.get_portfolio_kpis():
@@ -268,19 +308,22 @@ def _compose_mock_chat_answer(
                         )
             if alert_lines:
                 parts.extend(alert_lines)
-                parts.append("Follow-up mail and CRM updates are queued in the Approval Inbox.")
-        if not parts and snapshot_lines:
-            parts.append("Pipeline snapshot:\n" + "\n".join(f"• {line}" for line in snapshot_lines[:8]))
+                parts.append(
+                    "A follow-up email and a CRM update are queued in the Approval inbox "
+                    "for a human to approve."
+                )
+        if not parts and chunks and not wants_audit and (wants_docs or not wants_pipeline):
+            add_chunk_quotes()
+        if not parts and snapshot_lines and not wants_audit:
+            parts.append("Pipeline snapshot:")
+            parts.extend(f"• {line}" for line in snapshot_lines[:8])
 
-    if "audit" in q and audit_lines:
-        parts.append("Latest audit events:\n" + "\n".join(f"• {line}" for line in audit_lines[:5]))
-    if chunks:
-        cites = ", ".join(f"[{c['citation']}]" for c in chunks[:4])
-        parts.append(f"Closest data-room matches: {cites}.")
-        parts.append(f"Top excerpt: {chunks[0]['content'][:260].strip()}…")
+    if wants_audit and audit_lines:
+        parts.append("Latest audit events:")
+        parts.extend(f"• {line}" for line in audit_lines[:5])
     if not parts:
         parts.append("No matching deals or data-room documents were found for this question.")
-    parts.append("(Mock mode: answer composed from local data only; no external LLM was called.)")
+    parts.append("(Mock mode — composed from local data, no external LLM call.)")
     return "\n\n".join(parts)
 
 
@@ -327,8 +370,8 @@ def chat(payload: Dict[str, Any]) -> Dict[str, Any]:
     else:
         for d in db.get_deals():
             snapshot_lines.append(
-                f"#{d['id']} {d['company_name']} ({d.get('sector')}, {d.get('region')}): "
-                f"stage={d['stage']}, score={d['score']}, thesis={d.get('thesis_fit') or 'n/a'}"
+                f"#{d['id']} {d['company_name']} — {d['stage']}, {d['score']}/100 · "
+                f"{d.get('thesis_fit') or 'n/a'}"
             )
         deal_context = "PORTFOLIO SNAPSHOT:\n" + "\n".join(snapshot_lines)
 
@@ -421,6 +464,8 @@ def decide_approval(approval_id: int, payload: Dict[str, Any]) -> Dict[str, Any]
     if decision == "approve":
         # The ONLY place where a side-effect tool is executed.
         result_text = tools.execute_approved_action(dict(row))
+        # Persist the outcome so the inbox can show it after a refresh.
+        db.set_approval_result(approval_id, result_text)
 
     db.audit_log(
         actor=actor,

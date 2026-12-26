@@ -15,18 +15,23 @@ import {
   Eye,
   BarChart3,
   Mail,
-  Link,
   Clock,
   Plus,
+  Target,
+  Coins,
+  Sparkles,
+  History,
 } from "lucide-react";
 import { api } from "../api";
 import type { Deal, DealStage } from "../types";
+import { useToast } from "./Toast";
 
 interface Props {
   openDrawer?: (deal: Deal) => void;
   deal?: Deal;
   inDrawer?: boolean;
   onRefresh?: () => void;
+  onChanged?: () => void;
 }
 
 const STAGE_ORDER: DealStage[] = [
@@ -67,6 +72,11 @@ function fmtEur(n: number | null | undefined): string {
   return "€" + Math.round(n).toLocaleString("en-GB");
 }
 
+function fmtWebsite(url: string | null | undefined): string {
+  if (!url) return "—";
+  return url.replace(/^https?:\/\//, "").replace(/\/$/, "");
+}
+
 function renderValue(v: unknown): string {
   if (v === null || v === undefined || v === "") return "—";
   if (Array.isArray(v)) return v.map((x) => renderValue(x)).join(" · ");
@@ -84,12 +94,18 @@ function fmtDateTime(ts: string | null | undefined): string {
     : d.toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" });
 }
 
+function chunksLabel(n: number): string {
+  return `${n} chunk${n === 1 ? "" : "s"}`;
+}
+
 export default function DashboardTab({
   openDrawer,
   deal,
   inDrawer = false,
   onRefresh,
+  onChanged,
 }: Props) {
+  const { showToast, toastNode } = useToast();
   const [deals, setDeals] = useState<Deal[]>([]);
   const [stats, setStats] = useState<any>({});
   const [pipeline, setPipeline] = useState<any[]>([]);
@@ -111,11 +127,11 @@ export default function DashboardTab({
       setPipeline(dBoard.pipeline);
       setDeals(dDeals);
     } catch (e) {
-      console.error(e);
+      showToast((e as Error).message, "error");
     } finally {
       setLoading(false);
     }
-  }, [query]);
+  }, [query, showToast]);
 
   // The drawer renders its own deal prop and does not need dashboard data.
   useEffect(() => {
@@ -127,12 +143,32 @@ export default function DashboardTab({
     try {
       const res = await api.runAgent(agentName, dealId ?? null);
       if (res.status !== "success") {
-        alert(`Agent run failed: ${(res as { error?: string }).error || res.status}`);
+        showToast(`Agent run failed: ${res.error || res.status}`, "error");
+      } else {
+        const result = (res.result || {}) as Record<string, unknown>;
+        if (agentName === "sourcing") {
+          const rows = Array.isArray(result.results) ? result.results.length : 0;
+          showToast(
+            `Sourcing scan complete: ${rows} targets checked, outreach drafts queued for approval.`
+          );
+        } else if (agentName === "ops") {
+          const alerts = Array.isArray(result.alerts) ? result.alerts.length : 0;
+          showToast(
+            alerts > 0
+              ? `Ops check complete: ${alerts} EBITDA alert${alerts === 1 ? "" : "s"} found — follow-up queued for approval.`
+              : "Ops check complete: all portfolio companies are on budget."
+          );
+        } else if (agentName === "dd") {
+          showToast("Due diligence findings updated with citations.");
+        } else if (agentName === "ic") {
+          showToast("IC memo and red-team review completed.");
+        }
       }
+      onChanged?.();
       if (dealId !== undefined) await onRefresh?.();
       else await fetchData();
     } catch (e) {
-      alert((e as Error).message);
+      showToast((e as Error).message, "error");
     } finally {
       setRunning((prev) => ({ ...prev, [agentName]: false }));
     }
@@ -140,6 +176,28 @@ export default function DashboardTab({
 
   const handleExport = () => {
     window.location.href = api.exportPipeline();
+  };
+
+  const handleUpload = async (e: ChangeEvent<HTMLInputElement>, dealId: number) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    try {
+      const res = await api.uploadDocument(dealId, file, autoDd, "confidential");
+      showToast(
+        autoDd
+          ? `Indexed ${res.filename} (${chunksLabel(res.chunks_indexed)}) and refreshed DD findings.`
+          : `Indexed ${res.filename} (${chunksLabel(res.chunks_indexed)}).`
+      );
+      await onRefresh?.();
+      onChanged?.();
+    } catch (err) {
+      showToast((err as Error).message, "error");
+      await onRefresh?.();
+    } finally {
+      setUploading(false);
+      e.target.value = "";
+    }
   };
 
   // ----------------------------------------------------------------------- //
@@ -187,9 +245,11 @@ export default function DashboardTab({
                 setChangingStage(true);
                 try {
                   await api.setDealStage(deal.id, stage);
+                  showToast(`Moved to ${STAGE_LABEL[stage]}.`);
                   await onRefresh?.();
+                  onChanged?.();
                 } catch (err) {
-                  alert((err as Error).message);
+                  showToast((err as Error).message, "error");
                   await onRefresh?.();
                 } finally {
                   setChangingStage(false);
@@ -300,17 +360,17 @@ export default function DashboardTab({
               type="file"
               accept=".txt,.csv,.pdf,.xlsx"
               style={{ display: "none" }}
-              onChange={(e) => handleFileUpload(e, deal.id, autoDd, setUploading, onRefresh)}
+              onChange={(e) => handleUpload(e, deal.id)}
             />
           </div>
           <div className="doc-list">
             {documents.map((d) => (
               <div key={d.filename} className="doc-row">
-                <div className="doc-name">
+                <div className="doc-name" title={d.filename}>
                   <FileText size={14} /> <span>{d.filename}</span>
                 </div>
                 <span className="pill conf">{d.sensitivity}</span>
-                <span className="cell-mono">{d.chunks} chunk{d.chunks === 1 ? "" : "s"}</span>
+                <span className="cell-mono">{chunksLabel(d.chunks)}</span>
               </div>
             ))}
             {documents.length === 0 && (
@@ -322,7 +382,7 @@ export default function DashboardTab({
         {/* run analysis */}
         <div className="drawer-section">
           <h4>
-            <Link size={14} /> Run analysis
+            <Sparkles size={14} /> Run analysis
           </h4>
           <div className="button-row">
             <button
@@ -424,12 +484,12 @@ export default function DashboardTab({
         {/* audit trail */}
         <div className="drawer-section">
           <h4>
-            <Activity size={14} /> Deal audit trail
+            <History size={14} /> Deal audit trail
           </h4>
           <div className="audit-trail">
             {auditTrail.slice(0, 12).map((a) => (
               <div key={a.id} className="audit-row">
-                <span className="cell-mono">{fmtDateTime(a.ts)}</span>
+                <span className="cell-mono nowrap">{fmtDateTime(a.ts)}</span>
                 <span className="audit-actor">{a.actor}</span>
                 <span className="audit-action">{a.action}</span>
                 {a.model_tier && <span className="pill tier-pill">{a.model_tier}</span>}
@@ -440,6 +500,7 @@ export default function DashboardTab({
             )}
           </div>
         </div>
+        {toastNode}
       </div>
     );
   }
@@ -448,45 +509,52 @@ export default function DashboardTab({
   // dashboard overview
   // ----------------------------------------------------------------------- //
   const maxBar = Math.max(1, ...pipeline.map((p) => p.count));
+  const hasLoaded = stats.active_deals !== undefined;
 
   return (
     <div>
       <div className="kpi-grid">
         <KpiCard
           label="Active deals"
-          value={stats.active_deals ?? 0}
+          value={hasLoaded ? stats.active_deals : "—"}
           trend="in pipeline"
           icon={<BarChart3 size={20} color="#2563eb" />}
         />
         <KpiCard
           label="Avg score"
-          value={stats.avg_score ?? 0}
+          value={hasLoaded ? stats.avg_score : "—"}
           trend="out of 100"
-          icon={<Play size={20} color="#0891b2" />}
+          icon={<Target size={20} color="#0891b2" />}
         />
         <KpiCard
           label="Pending approvals"
-          value={stats.pending_approvals ?? 0}
+          value={hasLoaded ? stats.pending_approvals : "—"}
           trend="awaiting a human"
           icon={<Mail size={20} color="#b91c1c" />}
         />
         <KpiCard
           label="Portfolio alerts"
-          value={stats.portfolio_alerts ?? 0}
-          trend={stats.portfolio_alerts ? "needs attention" : "all on budget"}
+          value={hasLoaded ? stats.portfolio_alerts : "—"}
+          trend={
+            hasLoaded
+              ? stats.portfolio_alerts
+                ? "needs attention"
+                : "all on budget"
+              : "checking portfolio"
+          }
           icon={<AlertCircle size={20} color="#ca8a04" />}
         />
         <KpiCard
           label="Agent runs"
-          value={stats.agent_runs ?? 0}
+          value={hasLoaded ? stats.agent_runs : "—"}
           trend="orchestrated"
           icon={<Clock size={20} color="#4f46e5" />}
         />
         <KpiCard
           label="Est. model cost"
-          value={`$${Number(stats.model_cost_usd ?? 0).toFixed(4)}`}
+          value={hasLoaded ? `$${Number(stats.model_cost_usd ?? 0).toFixed(4)}` : "—"}
           trend={stats.llm_calls ? `${stats.llm_calls} LLM calls` : "no LLM calls yet"}
-          icon={<Link size={20} color="#64748b" />}
+          icon={<Coins size={20} color="#64748b" />}
         />
       </div>
 
@@ -507,7 +575,7 @@ export default function DashboardTab({
                 <div key={s} className="bar-col">
                   <div className="bar-track">
                     <div
-                      className="bar-fill"
+                      className={`bar-fill ${count === 0 ? "zero" : ""}`}
                       style={{ height: `${h}%`, background: STAGE_COLOR[s] }}
                     >
                       <span className="val">{count}</span>
@@ -552,19 +620,18 @@ export default function DashboardTab({
             value={query}
             onChange={(e: ChangeEvent<HTMLInputElement>) => setQuery(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && fetchData()}
+            aria-label="Search deals"
           />
         </div>
         <div className="table-wrap">
-          <table>
+          <table className="deals-table">
             <thead>
               <tr>
-                <th style={{ width: "27%" }}>Company</th>
-                <th style={{ width: "13%" }}>KBO</th>
-                <th style={{ width: "16%" }}>Sector</th>
-                <th style={{ width: "13%" }}>Region</th>
-                <th style={{ width: "11%" }}>Stage</th>
+                <th style={{ width: "30%" }}>Company</th>
+                <th style={{ width: "18%" }}>Sector</th>
+                <th style={{ width: "15%" }}>Stage</th>
                 <th style={{ width: "7%" }}>Score</th>
-                <th style={{ width: "13%" }}>Thesis fit</th>
+                <th style={{ width: "30%" }}>Thesis fit</th>
               </tr>
             </thead>
             <tbody>
@@ -576,31 +643,31 @@ export default function DashboardTab({
                   title="Open deal detail"
                 >
                   <td>
-                    <div className="company-name">{d.company_name}</div>
-                    <div className="cell-mono">{d.website || "—"}</div>
+                    <div className="company-name" title={d.company_name}>
+                      {d.company_name}
+                    </div>
+                    <div className="cell-mono company-meta" title={d.website || ""}>
+                      KBO {d.kbo_number} · {fmtWebsite(d.website)}
+                    </div>
                   </td>
-                  <td className="cell-mono">{d.kbo_number}</td>
-                  <td>{d.sector}</td>
-                  <td>{d.region}</td>
+                  <td title={`${d.sector} · ${d.region}`}>{d.sector}</td>
                   <td>
                     <span className={`pill ${d.stage}`}>{STAGE_LABEL[d.stage]}</span>
                   </td>
                   <td className="score-cell">{d.score}</td>
-                  <td className="thesis-cell" title={d.thesis_fit || ""}>
-                    {d.thesis_fit || "—"}
-                  </td>
+                  <td title={d.thesis_fit || ""}>{d.thesis_fit || "—"}</td>
                 </tr>
               ))}
               {deals.length === 0 && !loading && (
                 <tr>
-                  <td colSpan={7} className="table-empty">
+                  <td colSpan={5} className="table-empty">
                     No deals found. Run a sourcing scan or change your search.
                   </td>
                 </tr>
               )}
-              {loading && (
+              {loading && deals.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="table-empty">
+                  <td colSpan={5} className="table-empty">
                     Loading…
                   </td>
                 </tr>
@@ -609,6 +676,7 @@ export default function DashboardTab({
           </table>
         </div>
       </div>
+      {toastNode}
     </div>
   );
 }
@@ -634,27 +702,4 @@ function KpiCard({
       <div className="kpi-trend">{trend}</div>
     </div>
   );
-}
-
-function handleFileUpload(
-  e: ChangeEvent<HTMLInputElement>,
-  dealId: number,
-  autoDd: boolean,
-  setUploading: (v: boolean) => void,
-  onRefresh?: () => void
-) {
-  const file = e.target.files?.[0];
-  if (!file) return;
-  setUploading(true);
-  (async () => {
-    try {
-      await api.uploadDocument(dealId, file, autoDd, "confidential");
-      await onRefresh?.();
-    } catch (err) {
-      alert((err as Error).message);
-    } finally {
-      setUploading(false);
-      e.target.value = "";
-    }
-  })();
 }

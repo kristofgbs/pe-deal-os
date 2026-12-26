@@ -8,6 +8,7 @@ import type {
   DealStage,
   ApprovalAction,
   AgentRun,
+  AgentRunResponse,
   PortfolioKPI,
   ScheduledJob,
   AuditLog,
@@ -15,6 +16,7 @@ import type {
   PipelineStage,
   ChatRequest,
   ChatMessage,
+  ChatResponse,
   HealthStatus,
   DocChunk,
 } from "./types";
@@ -87,10 +89,24 @@ export const api = {
   },
 
   // chat
-  chat: (req: ChatRequest) => json<ChatMessage>(`${BASE}/chat`, {
-    method: "POST",
-    body: JSON.stringify(req),
-  }),
+  chat: async (req: ChatRequest): Promise<ChatMessage> => {
+    const r = await json<ChatResponse>(`${BASE}/chat`, {
+      method: "POST",
+      body: JSON.stringify(req),
+    });
+    return {
+      role: "assistant",
+      content: r.answer,
+      citations: r.citations,
+      tier: r.tier,
+      model: r.model,
+      tier_label: r.tier_label,
+      privacy: r.privacy,
+      policy_fallback: r.policy_fallback,
+      mock_mode: r.mock_mode,
+      deal_id: r.deal_id,
+    };
+  },
 
   // approvals
   listApprovals: (status?: string) => {
@@ -106,16 +122,13 @@ export const api = {
 
   // orchestrator
   runAgent: (agentName: string, dealId?: number | null, triggerType = "manual") =>
-    json<{ run_id: number; status: string; result: unknown; trace: unknown }>(
-      `${BASE}/orchestrator/run`,
-      { method: "POST", body: JSON.stringify({ agent_name: agentName, deal_id: dealId, trigger_type: triggerType }) }
-    ),
+    json<AgentRunResponse>(`${BASE}/orchestrator/run`, {
+      method: "POST",
+      body: JSON.stringify({ agent_name: agentName, deal_id: dealId, trigger_type: triggerType }),
+    }),
   listRuns: (limit = 100) => json<AgentRun[]>(`${BASE}/orchestrator/runs?limit=${limit}`),
   retryRun: (runId: number) =>
-    json<{ run_id: number; status: string; result: unknown; trace: unknown }>(
-      `${BASE}/orchestrator/runs/${runId}/retry`,
-      { method: "POST" }
-    ),
+    json<AgentRunResponse>(`${BASE}/orchestrator/runs/${runId}/retry`, { method: "POST" }),
 
   // ops
   opsKpis: (dealId?: number) => {
@@ -130,10 +143,7 @@ export const api = {
       { method: "POST", body: JSON.stringify({ enabled }) }
     ),
   runJobNow: (id: number) =>
-    json<{ run_id: number; status: string; result: unknown; trace: unknown }>(
-      `${BASE}/ops/scheduled-jobs/${id}/run-now`,
-      { method: "POST" }
-    ),
+    json<AgentRunResponse>(`${BASE}/ops/scheduled-jobs/${id}/run-now`, { method: "POST" }),
 
   // audit (read-only)
   auditLogs: (limit = 200, dealId?: number) => {

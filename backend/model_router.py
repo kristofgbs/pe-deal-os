@@ -234,11 +234,17 @@ def _mock_answer(
         deal = re.search(r"deal (\d+) \('([^']+)'\)", prompt)
         company = deal.group(2) if deal else "The target"
         ebitda = re.search(r"EBITDA: ([^\n]+?) EUR", prompt)
+        ebitda_txt = "n/a"
+        if ebitda:
+            try:
+                ebitda_txt = f"€{float(ebitda.group(1)):,.0f}"
+            except ValueError:
+                ebitda_txt = ebitda.group(1)
         return json.dumps(
             {
                 "summary": f"{company} is a profitable Belgian SME with a clear buy-and-build angle.",
                 "market_and_thesis": "Fragmented regional market; consolidation and professionalisation upside.",
-                "financials_qoe": f"Reported EBITDA {ebitda.group(1) if ebitda else 'n/a'} EUR; QoE findings attached in the deal file.",
+                "financials_qoe": f"Reported EBITDA of {ebitda_txt}; QoE findings attached in the deal file.",
                 "valuation": "Indicative 6-8x EV/EBITDA; confirm with the management case.",
                 "risks": ["Customer concentration", "Key-person dependency"],
                 "open_questions": ["Working-capital normalisation", "Management incentive plan"],

@@ -88,8 +88,8 @@ def gazette_events(kbo_number: str) -> Dict[str, Any]:
             "source": "gazette (mock)",
             "kbo_number": kbo_number,
             "events": [
-                {"date": "2025-03-10", "type": "statutenwijziging", "note": "new statutory manager"},
-                {"date": "2024-11-02", "type": "einde boekjaar", "note": "annual accounts filed"},
+                {"date": "2025-03-10", "type": "Articles of association amended", "note": "new statutory manager appointed"},
+                {"date": "2024-11-02", "type": "Financial year-end", "note": "annual accounts filed"},
             ],
             "mock": True,
         }
@@ -190,6 +190,7 @@ def draft_mail(
     agent_name: str = "system",
     idempotency_key: Optional[str] = None,
     sensitivity: str = "confidential",
+    reasoning: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Queue an email draft for approval (never sends directly)."""
     if idempotency_key is None:
@@ -200,7 +201,7 @@ def draft_mail(
         action_type="send_mail",
         target=to,
         payload={"to": to, "subject": subject, "body": body},
-        reasoning=f"Outreach email drafted by {agent_name}",
+        reasoning=reasoning or f"Email drafted by {agent_name}; awaiting human review.",
         sensitivity=sensitivity,
         idempotency_key=idempotency_key,
     )
@@ -351,6 +352,7 @@ def sync_crm_status(
     agent_name: str = "system",
     idempotency_key: Optional[str] = None,
     sensitivity: str = "confidential",
+    reasoning: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Queue a CRM status sync for approval."""
     if idempotency_key is None:
@@ -359,9 +361,9 @@ def sync_crm_status(
         deal_id=deal_id,
         agent_name=agent_name,
         action_type="sync_crm_status",
-        target=stage,
+        target=stage.replace("_", " ").title(),
         payload={"stage": stage},
-        reasoning=f"CRM sync queued by {agent_name}",
+        reasoning=reasoning or f"CRM status sync queued by {agent_name}; awaiting human review.",
         sensitivity=sensitivity,
         idempotency_key=idempotency_key,
     )
@@ -414,11 +416,15 @@ def execute_approved_action(row: Dict[str, Any]) -> str:
             sensitivity=row["sensitivity"],
             approved_by="user",
         )
-        return f"Email sent to {payload.get('to', row['target'])} (mock={MOCK_MODE})"
+        suffix = " (simulated in mock mode)" if MOCK_MODE else ""
+        return f"Email sent to {payload.get('to', row['target'])}{suffix}"
     if action_type == "upload_drive":
-        return f"File {payload.get('filename', row['target'])} queued for drive upload (mock={MOCK_MODE})"
+        suffix = " (simulated in mock mode)" if MOCK_MODE else ""
+        return f"File {payload.get('filename', row['target'])} queued for Drive upload{suffix}"
     if action_type == "sync_crm_status":
-        return f"CRM stage synced to {payload.get('stage', row['target'])} for deal {deal_id} (mock={MOCK_MODE})"
+        suffix = " (simulated in mock mode)" if MOCK_MODE else ""
+        return f"CRM stage synced to {payload.get('stage', row['target'])} for deal {deal_id}{suffix}"
     if action_type == "post_accounting":
-        return f"Accounting entry posted: {payload.get('account', row['target'])} (mock={MOCK_MODE})"
-    return f"Executed {action_type} (mock={MOCK_MODE})"
+        suffix = " (simulated in mock mode)" if MOCK_MODE else ""
+        return f"Accounting entry posted: {payload.get('account', row['target'])}{suffix}"
+    return f"Executed {action_type}"

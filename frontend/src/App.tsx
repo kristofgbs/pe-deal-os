@@ -127,11 +127,11 @@ export default function App() {
 
         <div className="app-body">
           {tab === "dashboard" && (
-            <DashboardTab key={dashVersion} openDrawer={openDrawer} />
+            <DashboardTab key={dashVersion} openDrawer={openDrawer} onChanged={refreshHeader} />
           )}
           {tab === "chat" && <ChatTab />}
           {tab === "approvals" && <ApprovalTab onChanged={refreshHeader} />}
-          {tab === "ops" && <OpsAuditTab />}
+          {tab === "ops" && <OpsAuditTab onChanged={refreshHeader} />}
         </div>
       </div>
 
@@ -149,7 +149,12 @@ export default function App() {
               </button>
             </div>
             <div className="drawer-body">
-              <DashboardTab deal={drawerDeal} inDrawer={true} onRefresh={refreshDrawer} />
+              <DashboardTab
+                deal={drawerDeal}
+                inDrawer={true}
+                onRefresh={refreshDrawer}
+                onChanged={refreshHeader}
+              />
             </div>
           </aside>
         </>

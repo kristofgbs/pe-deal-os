@@ -3,13 +3,6 @@ import { Send, RefreshCw, Bot } from "lucide-react";
 import { api } from "../api";
 import type { ChatMessage, Deal } from "../types";
 
-const SUGGESTIONS = [
-  "Summarise this deal.",
-  "Which deals have an EBITDA alert?",
-  "What does the data room say about customer concentration?",
-  "Show the latest audit events.",
-];
-
 export default function ChatTab() {
   const [deals, setDeals] = useState<Deal[]>([]);
   const [selectedDealId, setSelectedDealId] = useState<number | null>(null);
@@ -22,9 +15,18 @@ export default function ChatTab() {
     api.listDeals().then(setDeals).catch(() => {});
   }, []);
 
-  const scrollToBottom = () => {
-    messagesEnd.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  };
+  // Always keep the newest question / answer in view, after the DOM has painted.
+  useEffect(() => {
+    const box = messagesEnd.current?.parentElement;
+    if (box) box.scrollTop = box.scrollHeight;
+  }, [messages, sending]);
+
+  const suggestions = [
+    selectedDealId ? "Summarise this deal." : "Summarise the pipeline.",
+    "Which deals have an EBITDA alert?",
+    "What does the data room say about customer concentration?",
+    "Show the latest audit events.",
+  ];
 
   const send = async (text: string) => {
     const trimmed = text.trim();
@@ -32,7 +34,6 @@ export default function ChatTab() {
     setMessages((prev) => [...prev, { role: "user", content: trimmed }]);
     setInput("");
     setSending(true);
-    scrollToBottom();
     try {
       const reply = await api.chat({ message: trimmed, deal_id: selectedDealId });
       setMessages((prev) => [...prev, reply]);
@@ -43,7 +44,6 @@ export default function ChatTab() {
       ]);
     } finally {
       setSending(false);
-      scrollToBottom();
     }
   };
 
@@ -101,7 +101,7 @@ export default function ChatTab() {
               questions stay on the EU model tier.
             </div>
             <div className="suggestions">
-              {SUGGESTIONS.map((s) => (
+              {suggestions.map((s) => (
                 <button key={s} className="suggestion" onClick={() => void send(s)}>
                   {s}
                 </button>
@@ -134,9 +134,7 @@ export default function ChatTab() {
                       policy fallback
                     </span>
                   )}
-                  {m.mock_mode !== undefined && (
-                    <span>{m.mock_mode ? "mock" : "live"}</span>
-                  )}
+                  {m.mock_mode !== undefined && <span>{m.mock_mode ? "mock" : "live"}</span>}
                 </>
               )}
             </div>
@@ -154,11 +152,16 @@ export default function ChatTab() {
         <form onSubmit={handleSubmit}>
           <input
             className="chat-input"
-            placeholder={selectedDealId ? "Ask about this deal…" : "Ask about the pipeline or data room…"}
+            placeholder={
+              selectedDealId
+                ? "Ask about this deal…"
+                : "Ask about the pipeline or data room…"
+            }
             value={input}
             onChange={(e) => setInput(e.target.value)}
             disabled={sending}
             maxLength={2000}
+            aria-label="Message the deal assistant"
           />
           <button type="submit" className="btn primary" disabled={sending || !input.trim()}>
             {sending ? <RefreshCw size={16} /> : <Send size={16} />}

@@ -109,6 +109,16 @@ export interface AgentRun {
   company_name: string | null;
 }
 
+/** Response of /api/orchestrator/run, retry and run-now. */
+export interface AgentRunResponse {
+  run_id: number;
+  status: AgentRunStatus | string;
+  result?: Record<string, unknown> | null;
+  trace?: Record<string, unknown>;
+  error?: string;
+  idempotent_replay?: boolean;
+}
+
 export interface PortfolioKPI {
   id: number;
   deal_id: number;
@@ -193,6 +203,19 @@ export interface ChatMessage {
 
 export interface ChatRequest {
   message: string;
+  deal_id?: number | null;
+}
+
+/** Raw payload returned by POST /api/chat. */
+export interface ChatResponse {
+  answer: string;
+  citations: string[];
+  tier: string;
+  model: string;
+  tier_label: string;
+  privacy: string;
+  policy_fallback?: boolean;
+  mock_mode?: boolean;
   deal_id?: number | null;
 }
 

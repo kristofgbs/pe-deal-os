@@ -2,10 +2,18 @@ import { useState, useEffect, useCallback } from "react";
 import { Play, RefreshCw, AlertCircle, Clock, Activity, ShieldCheck } from "lucide-react";
 import { api } from "../api";
 import type { PortfolioKPI, ScheduledJob, AgentRun, AuditLog } from "../types";
+import { useToast } from "./Toast";
 
 function fmtEur(n: number | null | undefined): string {
   if (n === null || n === undefined) return "—";
   return "€" + Math.round(n).toLocaleString("en-GB");
+}
+
+function fmtMonth(month: string): string {
+  const d = new Date(`${month}-01T00:00:00Z`);
+  return Number.isNaN(d.getTime())
+    ? month
+    : d.toLocaleString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
 }
 
 function fmtDateTime(ts: string | null | undefined): string {
@@ -48,7 +56,14 @@ const RUN_STATUS_STYLE: Record<string, { bg: string; color: string }> = {
   running: { bg: "#eff6ff", color: "#1d4ed8" },
 };
 
-export default function OpsAuditTab() {
+const AUDIT_LIMIT = 25;
+
+interface Props {
+  onChanged?: () => void;
+}
+
+export default function OpsAuditTab({ onChanged }: Props) {
+  const { showToast, toastNode } = useToast();
   const [kpis, setKpis] = useState<PortfolioKPI[]>([]);
   const [jobs, setJobs] = useState<ScheduledJob[]>([]);
   const [runs, setRuns] = useState<AgentRun[]>([]);
@@ -70,9 +85,9 @@ export default function OpsAuditTab() {
       setRuns(r);
       setAudit(a);
     } catch (e) {
-      console.error(e);
+      showToast((e as Error).message, "error");
     }
-  }, []);
+  }, [showToast]);
 
   useEffect(() => {
     loadAll();
@@ -86,7 +101,7 @@ export default function OpsAuditTab() {
       await api.toggleJob(id, enabled);
       await loadAll();
     } catch (err) {
-      alert((err as Error).message);
+      showToast((err as Error).message, "error");
     } finally {
       setToggling((prev) => {
         const n = new Set(prev);
@@ -98,11 +113,28 @@ export default function OpsAuditTab() {
 
   const runJobNow = async (id: number) => {
     setRunningJob((prev) => new Set([...prev, id]));
+    const job = jobs.find((j) => j.id === id);
     try {
-      await api.runJobNow(id);
+      const res = await api.runJobNow(id);
+      if (res.status === "success") {
+        const result = (res.result || {}) as Record<string, unknown>;
+        const alerts = Array.isArray(result.alerts) ? result.alerts.length : null;
+        if (job?.agent_name === "ops" && alerts !== null) {
+          showToast(
+            alerts > 0
+              ? `${job?.name || "Job"} finished: ${alerts} EBITDA alert${alerts === 1 ? "" : "s"} found.`
+              : `${job?.name || "Job"} finished: all portfolio companies on budget.`
+          );
+        } else {
+          showToast(`${job?.name || "Job"} finished successfully.`);
+        }
+      } else {
+        showToast(`Run failed: ${res.error || res.status}`, "error");
+      }
+      onChanged?.();
       await loadAll();
     } catch (err) {
-      alert((err as Error).message);
+      showToast((err as Error).message, "error");
     } finally {
       setRunningJob((prev) => {
         const n = new Set(prev);
@@ -115,10 +147,13 @@ export default function OpsAuditTab() {
   const retryRun = async (id: number) => {
     setRetrying((prev) => new Set([...prev, id]));
     try {
-      await api.retryRun(id);
+      const res = await api.retryRun(id);
+      if (res.status === "success") showToast(`Run #${res.run_id} succeeded after retry.`);
+      else showToast(`Retry failed: ${res.error || res.status}`, "error");
+      onChanged?.();
       await loadAll();
     } catch (err) {
-      alert((err as Error).message);
+      showToast((err as Error).message, "error");
     } finally {
       setRetrying((prev) => {
         const n = new Set(prev);
@@ -127,10 +162,6 @@ export default function OpsAuditTab() {
       });
     }
   };
-
-  const alertBadge = (isAlert: boolean) => (
-    <span className={`pill ${isAlert ? "bad" : "ok"}`}>{isAlert ? "ALERT" : "on track"}</span>
-  );
 
   return (
     <div className="ops-layout">
@@ -142,21 +173,19 @@ export default function OpsAuditTab() {
             <div>
               <div className="section-title">Portfolio KPIs — actual vs budget</div>
               <div className="section-sub">
-                EBITDA more than 15% below budget is flagged as an alert
+                Actual vs budget in EUR · EBITDA more than 15% below budget is flagged as an alert
               </div>
             </div>
           </div>
         </div>
         <div className="table-wrap">
-          <table>
+          <table className="ops-table">
             <thead>
               <tr>
                 <th>Company</th>
                 <th>Month</th>
-                <th>Revenue actual</th>
-                <th>Revenue budget</th>
-                <th>EBITDA actual</th>
-                <th>EBITDA budget</th>
+                <th>Revenue</th>
+                <th>EBITDA</th>
                 <th>Variance</th>
                 <th>Cash</th>
                 <th>Status</th>
@@ -174,22 +203,38 @@ export default function OpsAuditTab() {
                       <div className="company-name">{k.company_name}</div>
                       <div className="cell-mono">Deal #{k.deal_id}</div>
                     </td>
-                    <td>{k.month}</td>
-                    <td className="cell-mono">{fmtEur(k.revenue_actual)}</td>
-                    <td className="cell-mono">{fmtEur(k.revenue_budget)}</td>
-                    <td className="cell-mono">{fmtEur(k.ebitda_actual)}</td>
-                    <td className="cell-mono">{fmtEur(k.ebitda_budget)}</td>
+                    <td className="nowrap">{fmtMonth(k.month)}</td>
+                    <td>
+                      <div className="dual">
+                        <span className="dual-main">{fmtEur(k.revenue_actual)}</span>
+                        <span className="dual-sub">budget {fmtEur(k.revenue_budget)}</span>
+                      </div>
+                    </td>
+                    <td>
+                      <div className="dual">
+                        <span className="dual-main">{fmtEur(k.ebitda_actual)}</span>
+                        <span className="dual-sub">budget {fmtEur(k.ebitda_budget)}</span>
+                      </div>
+                    </td>
                     <td className={varClass}>
                       {vp !== null ? `${vp >= 0 ? "+" : ""}${vp.toFixed(1)}%` : "—"}
                     </td>
-                    <td className="cell-mono">{fmtEur(k.cash_eur)}</td>
-                    <td>{alertBadge(isAlert)}</td>
+                    <td>
+                      <div className="dual">
+                        <span className="dual-main">{fmtEur(k.cash_eur)}</span>
+                      </div>
+                    </td>
+                    <td>
+                      <span className={`pill ${isAlert ? "bad" : "ok"}`}>
+                        {isAlert ? "ALERT" : "on track"}
+                      </span>
+                    </td>
                   </tr>
                 );
               })}
               {kpis.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="table-empty">
+                  <td colSpan={7} className="table-empty">
                     No KPI data yet.
                   </td>
                 </tr>
@@ -228,6 +273,7 @@ export default function OpsAuditTab() {
                       checked={job.enabled === 1}
                       onChange={() => toggleJob(job.id, job.enabled !== 1)}
                       disabled={toggling.has(job.id)}
+                      aria-label={`Toggle ${job.name}`}
                     />
                     <span className="slider"></span>
                   </label>
@@ -262,7 +308,7 @@ export default function OpsAuditTab() {
           </div>
         </div>
         <div className="table-wrap">
-          <table>
+          <table className="runs-table">
             <thead>
               <tr>
                 <th>Agent</th>
@@ -284,7 +330,7 @@ export default function OpsAuditTab() {
                       <div className="company-name">{r.agent_name}</div>
                       <div className="cell-mono">run #{r.id}</div>
                     </td>
-                    <td className="cell-mono">
+                    <td className="cell-mono nowrap">
                       {r.deal_internal_id ? `Deal #${r.deal_internal_id}` : "—"}
                     </td>
                     <td>{r.trigger_type}</td>
@@ -333,13 +379,13 @@ export default function OpsAuditTab() {
             <div>
               <div className="section-title">Audit log</div>
               <div className="section-sub">
-                Append-only and read-only — no PUT, PATCH or DELETE endpoints exist
+                Latest {AUDIT_LIMIT} events · append-only and read-only — no PUT, PATCH or DELETE endpoints exist
               </div>
             </div>
           </div>
         </div>
         <div className="table-wrap">
-          <table>
+          <table className="audit-table">
             <thead>
               <tr>
                 <th>Time</th>
@@ -352,12 +398,14 @@ export default function OpsAuditTab() {
               </tr>
             </thead>
             <tbody>
-              {audit.map((a) => (
+              {audit.slice(0, AUDIT_LIMIT).map((a) => (
                 <tr key={a.id}>
-                  <td className="cell-mono">{fmtDateTime(a.ts)}</td>
+                  <td className="cell-mono nowrap">{fmtDateTime(a.ts)}</td>
                   <td>{a.actor}</td>
                   <td>{a.action}</td>
-                  <td className="cell-mono">{a.deal_id ? `Deal #${a.deal_id}` : "—"}</td>
+                  <td className="cell-mono nowrap">
+                    {a.deal_id ? `Deal #${a.deal_id}` : "—"}
+                  </td>
                   <td className="cell-mono">{a.sensitivity}</td>
                   <td>
                     {a.model_tier ? (
@@ -382,6 +430,7 @@ export default function OpsAuditTab() {
           </table>
         </div>
       </div>
+      {toastNode}
     </div>
   );
 }

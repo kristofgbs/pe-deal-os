@@ -513,3 +513,132 @@ def test_dashboard_and_stats_reflect_data():
     stats = client.get("/api/stats").json()
     assert stats["llm_calls"] >= 1
     assert stats["model_cost_usd"] > 0
+
+
+# --------------------------------------------------------------------------- #
+# Product polish regressions: persisted approval outcome, grounded chat,
+# readable document names, alert-first KPI order
+# --------------------------------------------------------------------------- #
+def test_approval_result_is_persisted_and_returned_on_refresh():
+    _seeded_deals()
+    pending = client.get("/api/approvals?status=pending").json()
+    mail_action = next(a for a in pending if a["action_type"] == "send_mail")
+    r = client.post(f"/api/approvals/{mail_action['id']}/decision", json={"decision": "approve"})
+    assert r.status_code == 200
+    result_text = r.json()["result_text"]
+    assert result_text and "Email sent" in result_text
+
+    # The inbox reloads rows from GET /api/approvals — the outcome must be stored.
+    approved = client.get("/api/approvals?status=approved").json()
+    row = next(a for a in approved if a["id"] == mail_action["id"])
+    assert row["result_text"] == result_text
+    assert row["status"] == "approved"
+    assert row["decided_at"]
+
+    # Pending seed mail now carries a real, readable draft (not a placeholder).
+    payload = row["payload"]
+    assert "Introductory call" in payload["subject"]
+    assert "Flanders HVAC Group NV" in payload["body"]
+    assert "Dear Jan Peeters" in payload["body"]
+
+
+def test_chat_document_question_leads_with_data_room_excerpt():
+    deals = _seeded_deals()
+    r = client.post("/api/chat", json={"message": "What does the data room say about customer concentration?"})
+    assert r.status_code == 200
+    body = r.json()
+    answer = body["answer"]
+    assert answer.startswith("From the data room:")
+    assert "Top-5 customers" in answer
+    assert "Pipeline snapshot" not in answer
+    # Citations use the original filename, not the hash-suffixed file on disk.
+    assert "customer_concentration.txt#0" in body["citations"]
+    assert all("_" + "9f324bc6ebdd" not in c for c in body["citations"])
+
+    # Deal-scoped document question combines the deal record and the excerpt.
+    deal = next(d for d in deals if d["kbo_number"] == "0876.543.210")
+    r = client.post(
+        "/api/chat",
+        json={"message": "What does the data room say about customer concentration?", "deal_id": deal["id"]},
+    )
+    answer = r.json()["answer"]
+    assert deal["company_name"] in answer
+    assert "From the data room:" in answer
+    assert "customer_concentration.txt#0" in r.json()["citations"]
+
+    # Plain pipeline questions still get the compact snapshot.
+    r = client.post("/api/chat", json={"message": "Summarise the pipeline."})
+    answer = r.json()["answer"]
+    assert "Pipeline snapshot:" in answer
+    assert "Deal #" not in answer and "Leuven Biotech Lab Services NV" in answer
+
+
+def test_gazette_and_seed_copy_are_english_and_formatted():
+    deals = _seeded_deals()
+    for d in deals:
+        for ev in (d.get("gazette_notes") or {}).get("events", []):
+            assert ev["type"] in (
+                "Articles of association amended",
+                "Financial year-end",
+                "Merger",
+            )
+    hvac = next(d for d in deals if d["kbo_number"] == "0876.543.210")
+    assert hvac["sector"] == "HVAC & Installations"
+    assert hvac["region"] == "Flanders"
+
+    # Ops alert drafts are formatted for humans (no raw floats).
+    r = client.post("/api/orchestrator/run", json={"agent_name": "ops"}).json()
+    assert r["status"] == "success"
+    pending = client.get("/api/approvals?status=pending").json()
+    ops_mail = next(a for a in pending if a["idempotency_key"].startswith("ops:alert:mail:"))
+    body = ops_mail["payload"]["body"]
+    assert "190000.0" not in body and "EUR 190,000" in body
+    assert "(-24.0%)" in body
+    assert "Dear " in body
+    ops_crm = next(a for a in pending if a["idempotency_key"].startswith("ops:alert:crm:"))
+    assert ops_crm["target"] == "Portfolio"
+    assert "EBITDA alert" in ops_crm["reasoning"]
+
+
+def test_ops_kpi_list_puts_alert_row_first():
+    _seeded_deals()
+    kpis = client.get("/api/ops/kpis").json()
+    assert kpis[0]["alert_flag"] == 1
+    assert kpis[0]["month"] == "2025-12"
+    assert all(k["alert_flag"] == 0 for k in kpis[1:])
+    # 12 rows total, newest alert first, then grouped by deal and month
+    assert len(kpis) == 12
+
+
+def test_reupload_replaces_changed_file_and_keeps_display_name():
+    from db import upsert_company, upsert_deal
+
+    cid = upsert_company("Reupload Test BV", "0111.555.666")
+    did = upsert_deal(cid, stage="screened", score=60)
+    v1 = b"Management accounts: receivables days increased to 63 days in FY2024."
+    v2 = b"Management accounts restated: inventory write-down of EUR 420,000 in FY2024."
+
+    r1 = client.post(
+        "/api/documents/upload",
+        data={"deal_id": str(did), "auto_run_dd": "false", "sensitivity": "confidential"},
+        files={"file": ("management_accounts.txt", v1, "text/plain")},
+    )
+    assert r1.status_code == 200 and r1.json()["filename"] == "management_accounts.txt"
+
+    r2 = client.post(
+        "/api/documents/upload",
+        data={"deal_id": str(did), "auto_run_dd": "false", "sensitivity": "confidential"},
+        files={"file": ("management_accounts.txt", v2, "text/plain")},
+    )
+    assert r2.status_code == 200
+    assert r2.json()["filename"] == "management_accounts.txt"
+
+    deal = client.get(f"/api/deals/{did}").json()
+    assert [d["filename"] for d in deal["documents"]] == ["management_accounts.txt"]
+    assert deal["documents"][0]["chunks"] == r2.json()["chunks_indexed"]
+
+    old_hits = client.get(f"/api/documents/search?q=receivables&deal_id={did}").json()
+    new_hits = client.get(f"/api/documents/search?q=inventory&deal_id={did}").json()
+    assert old_hits == []
+    assert len(new_hits) == 1
+    assert new_hits[0]["citation"] == "management_accounts.txt#0"

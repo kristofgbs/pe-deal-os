@@ -7,6 +7,7 @@ Agents are orchestrated by backend/orchestrator.py which enforces the allowlist.
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 import tools  # noqa: E402  (same package)
@@ -271,12 +272,22 @@ def run_sourcing(deal_id: Optional[int] = None) -> Dict[str, Any]:
         # queue outreach email draft in Approval Inbox (idempotent per company/deal)
         draft = tools.draft_mail(
             to=t["contact"]["email"],
-            subject=f"Investeringsgesprek — {t['name']}",
-            body=f"Geachte {t['contact']['name']},\n\nWij verkennen een mogelijke participatie in {t['name']}.\n\nMet vriendelijke groet,\nPE Deal OS",
+            subject=f"Introductory call — {t['name']}",
+            body=(
+                f"Dear {t['contact']['name']},\n\n"
+                f"We are exploring a potential investment in {t['name']} and would welcome "
+                f"a short introductory call to learn more about the business and its owners.\n\n"
+                f"Would you be open to a 20-minute call next week?\n\n"
+                f"Kind regards,\nPE Deal OS"
+            ),
             deal_id=deal_id_new,
             agent_name="sourcing",
             sensitivity="public",
             idempotency_key=f"outreach:{t['kbo_number']}:{deal_id_new}",
+            reasoning=(
+                f"Outreach draft created by sourcing after public-data screening "
+                f"(score {score}/100)."
+            ),
         )
         step["approval_queued"] = draft
 
@@ -589,25 +600,35 @@ def run_ops(deal_id: Optional[int] = None) -> Dict[str, Any]:
     for alert in alerts:
         deal_row = get_deal(alert["deal_id"])
         company = get_company(deal_row["company_id"]) if deal_row else None
-        contact_email = None
-        if company:
-            contacts = get_contacts(company["id"])
-            if contacts:
-                contact_email = contacts[0].get("email")
+        contacts = get_contacts(company["id"]) if company else []
+        contact = contacts[0] if contacts else {}
+        contact_email = contact.get("email")
+        month_label = datetime.strptime(alert["month"], "%Y-%m").strftime("%B %Y")
+        actual = f"{alert['ebitda_actual']:,.0f}"
+        budget = f"{alert['ebitda_budget']:,.0f}"
+        greeting = f"Dear {contact['name']}," if contact.get("name") else "Dear team,"
         if contact_email:
             tools.draft_mail(
                 to=contact_email,
-                subject=f"Portfolio KPI alert — {alert['company']} ({alert['month']})",
+                subject=f"{month_label} KPI review — {alert['company']}",
                 body=(
-                    f"EBITDA actual {alert['ebitda_actual']} EUR vs budget "
-                    f"{alert['ebitda_budget']} EUR ({alert['variance_pct']}%). "
-                    f"Please review."
+                    f"{greeting}\n\n"
+                    f"Our {month_label} portfolio review shows EBITDA of EUR {actual} for "
+                    f"{alert['company']}, against a budget of EUR {budget} "
+                    f"({alert['variance_pct']:+.1f}%).\n\n"
+                    f"Could we schedule a short call this week to walk through the variance "
+                    f"and agree on next steps?\n\n"
+                    f"Kind regards,\nPE Deal OS"
                 ),
                 deal_id=alert["deal_id"],
                 agent_name="ops",
                 sensitivity="confidential",
                 # deterministic per deal/month: re-running Ops never duplicates the request
                 idempotency_key=f"ops:alert:mail:{alert['deal_id']}:{alert['month']}",
+                reasoning=(
+                    f"EBITDA {alert['variance_pct']:+.1f}% vs budget in {month_label}; "
+                    f"ops drafted a follow-up email after the KPI review."
+                ),
             )
         tools.sync_crm_status(
             deal_id=alert["deal_id"],
@@ -615,6 +636,10 @@ def run_ops(deal_id: Optional[int] = None) -> Dict[str, Any]:
             agent_name="ops",
             sensitivity="confidential",
             idempotency_key=f"ops:alert:crm:{alert['deal_id']}:{alert['month']}",
+            reasoning=(
+                f"Ops flagged {alert['company']} for portfolio review in the CRM after the "
+                f"{month_label} EBITDA alert."
+            ),
         )
 
     audit_log(

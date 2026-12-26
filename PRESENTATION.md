@@ -51,7 +51,8 @@ Confirm the header shows **"Mock mode · zero API keys"** and **"2 pending appro
   - **Pipeline position** — stage selector and score. Change stage once to show it saves.
   - **KBO / NBB / Gazette** — registry data, financials, Gazette events, contacts.
   - **Documents** — files already in the data room.
-- Click **Upload**, pick any `.txt` file from your laptop. Tick **Auto-run DD after upload**.
+- Tick **Auto-run DD after upload**, click **Upload** and pick `samples/management_accounts_note.txt`
+  from this repo (or any `.txt` file from your laptop).
 - Say: *"The upload is indexed, split into chunks, stored with a content hash, then the DD agent runs immediately on the confidential EU tier."*
 - When the drawer refreshes, point at:
   - **Quality-of-earnings findings** with `[filename#chunk_idx]` citations.
@@ -70,10 +71,11 @@ Confirm the header shows **"Mock mode · zero API keys"** and **"2 pending appro
 ### 5. Ops KPI check — portfolio monitoring (60 s)
 *Dashboard → **Run Ops KPI check**.*
 
-- Switch to **Approvals** and open the **Pending** filter: two new items appeared —
-  a **Send email** and a **Sync CRM status** for the December EBITDA alert.
+- Switch to **Approvals**: two new items appeared — a **Send email** and a
+  **Sync CRM status** for the December EBITDA alert. Open the email card: the draft is
+  shown as a real letter (recipient, subject, body), ready for a human decision.
 - Say: *"One portfolio company missed EBITDA budget by 24% in December. Ops caught it, drafted a follow-up mail and a CRM update — both wait for a human."*
-- Optional: click the **Send email** card's **Approve & execute** button. It flips to **Approved** with the execution result, and the pending counter in the header drops.
+- Click the **Send email** card's **Approve & execute** button. It flips to **Approved** with the execution result, and the pending counter in the header drops immediately.
 - Say: *"Approval is the only place a side effect runs, and the approval itself is written to the audit log."*
 
 ### 6. Chat — grounded answers with a privacy guarantee (60 s)
@@ -95,7 +97,7 @@ Confirm the header shows **"Mock mode · zero API keys"** and **"2 pending appro
   - **Audit log** — read-only. Say: *"Only a read endpoint exists. No PUT, no PATCH, no DELETE."*
 
 ### 8. Close (20 s)
-- Say: *"Six layers: UI, orchestrator, four agents, tools, data, and a router with a privacy boundary. It runs locally with zero keys, has 21 automated tests, and is built to plug in real KBO/NBB, LLM and mail integrations next."*
+- Say: *"Six layers: UI, orchestrator, four agents, tools, data, and a router with a privacy boundary. It runs locally with zero keys, has 26 automated tests, and is built to plug in real KBO/NBB, LLM and mail integrations next."*
 - Offer to open http://127.0.0.1:8000/docs to show the API.
 
 ---

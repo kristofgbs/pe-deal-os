@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import { Mail, Clock, CheckCircle2, XCircle } from "lucide-react";
 import { api } from "../api";
 import type { ApprovalAction, ApprovalStatus } from "../types";
+import { useToast } from "./Toast";
 
 interface Props {
   onChanged?: () => void;
@@ -31,7 +32,29 @@ function fmtDateTime(ts: string | null | undefined): string {
     : d.toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" });
 }
 
+/** Human-readable preview of the action payload (emails get a proper letter view). */
+function PayloadView({ action }: { action: ApprovalAction }) {
+  const p = action.payload || {};
+  if (action.action_type === "send_mail") {
+    return (
+      <div className="mail-preview">
+        <div className="mail-row">
+          <span>To</span>
+          <b>{String(p.to ?? action.target)}</b>
+        </div>
+        <div className="mail-row">
+          <span>Subject</span>
+          <b>{String(p.subject ?? "—")}</b>
+        </div>
+        <div className="mail-body">{String(p.body ?? "")}</div>
+      </div>
+    );
+  }
+  return <div className="approval-payload">{JSON.stringify(p, null, 2)}</div>;
+}
+
 export default function ApprovalTab({ onChanged }: Props) {
+  const { showToast, toastNode } = useToast();
   const [approvals, setApprovals] = useState<ApprovalAction[]>([]);
   const [filter, setFilter] = useState<Filter>("all");
   const [deciding, setDeciding] = useState<Set<number>>(new Set());
@@ -71,11 +94,16 @@ export default function ApprovalTab({ onChanged }: Props) {
   const handleDecision = async (id: number, decision: "approve" | "reject") => {
     setDeciding((prev) => new Set([...prev, id]));
     try {
-      await api.decideApproval(id, decision, "user");
+      const res = await api.decideApproval(id, decision, "user");
+      if (decision === "approve") {
+        showToast(res.result_text || "Approved and executed.");
+      } else {
+        showToast("Request rejected. Nothing was executed.");
+      }
       await load();
       onChanged?.();
     } catch (err) {
-      alert((err as Error).message);
+      showToast((err as Error).message, "error");
       await load();
     } finally {
       setDeciding((prev) => {
@@ -125,7 +153,8 @@ export default function ApprovalTab({ onChanged }: Props) {
         <div className="empty">
           <h3>{filter === "all" ? "No approval requests yet" : `No ${filter} requests`}</h3>
           <div className="empty-sub">
-            Run an agent (for example Sourcing or Ops) to queue mail, CRM or accounting actions here.
+            Run an agent (for example Sourcing or Ops) to queue mail, CRM or accounting
+            actions here.
           </div>
         </div>
       )}
@@ -138,7 +167,9 @@ export default function ApprovalTab({ onChanged }: Props) {
             <div key={a.id} className="approval-card">
               <div className="approval-header">
                 <div>
-                  <div className="approval-title">{ACTION_LABEL[a.action_type] || a.action_type}</div>
+                  <div className="approval-title">
+                    {ACTION_LABEL[a.action_type] || a.action_type}
+                  </div>
                   <div className="approval-sub">
                     queued by {a.agent_name} · request #{a.id}
                   </div>
@@ -158,10 +189,10 @@ export default function ApprovalTab({ onChanged }: Props) {
                     {a.company_name ? ` · ${a.company_name}` : ""}
                   </span>
                 )}
-                <span className="cell-mono">{fmtDateTime(a.created_at)}</span>
+                <span className="cell-mono nowrap">{fmtDateTime(a.created_at)}</span>
               </div>
               {a.reasoning && <div className="approval-reason">{a.reasoning}</div>}
-              <div className="approval-payload">{JSON.stringify(a.payload, null, 2)}</div>
+              <PayloadView action={a} />
               {a.status === "approved" && a.result_text && (
                 <div className="approval-result">
                   <CheckCircle2 size={14} /> {a.result_text}
@@ -188,15 +219,14 @@ export default function ApprovalTab({ onChanged }: Props) {
                     </button>
                   </>
                 ) : (
-                  <span className="cell-mono">
-                    Decided {fmtDateTime(a.decided_at)}
-                  </span>
+                  <span className="cell-mono">Decided {fmtDateTime(a.decided_at)}</span>
                 )}
               </div>
             </div>
           );
         })}
       </div>
+      {toastNode}
     </div>
   );
 }

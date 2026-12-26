@@ -171,6 +171,8 @@ CREATE TABLE IF NOT EXISTS doc_chunks (
     sensitivity TEXT NOT NULL DEFAULT 'confidential',
     chunk_idx INTEGER NOT NULL,
     content TEXT NOT NULL,
+    -- hash-suffixed name of the stored file, used to detect identical re-uploads
+    source_hash TEXT NOT NULL DEFAULT '',
     FOREIGN KEY (deal_id) REFERENCES deals(id)
 );
 
@@ -201,6 +203,9 @@ def init_db() -> None:
         cols = {r["name"] for r in conn.execute("PRAGMA table_info(agent_runs)").fetchall()}
         if "result_json" not in cols:
             conn.execute("ALTER TABLE agent_runs ADD COLUMN result_json TEXT NOT NULL DEFAULT '{}'")
+        doc_cols = {r["name"] for r in conn.execute("PRAGMA table_info(doc_chunks)").fetchall()}
+        if "source_hash" not in doc_cols:
+            conn.execute("ALTER TABLE doc_chunks ADD COLUMN source_hash TEXT NOT NULL DEFAULT ''")
         conn.commit()
 
 
@@ -614,6 +619,16 @@ def decide_approval(approval_id: int, decision: str, actor: str = "user") -> Opt
     return dict(row)
 
 
+def set_approval_result(approval_id: int, result_text: Optional[str]) -> None:
+    """Persist what an approved action executed, so the inbox can show it later."""
+    with _lock, _connect() as conn:
+        conn.execute(
+            "UPDATE approval_actions SET result_text = ? WHERE id = ?",
+            (result_text, approval_id),
+        )
+        conn.commit()
+
+
 # --------------------------------------------------------------------------- #
 # agent runs
 # --------------------------------------------------------------------------- #
@@ -814,7 +829,7 @@ def get_portfolio_kpis(deal_id: Optional[int] = None) -> List[Dict[str, Any]]:
                 FROM portfolio_kpis pk
                 JOIN deals d ON d.id = pk.deal_id
                 JOIN companies c ON c.id = d.company_id
-                ORDER BY pk.deal_id, pk.month
+                ORDER BY CASE WHEN pk.alert_flag = 1 THEN 0 ELSE 1 END, pk.deal_id, pk.month
                 """
             ).fetchall()
     return [dict(r) for r in rows]
@@ -906,26 +921,37 @@ def index_document(
     content_bytes: bytes,
     sensitivity: str = "confidential",
 ) -> int:
-    """Save file, extract text, chunk it, store chunks. Returns number of chunks."""
-    _path, final_name = save_upload(deal_id, filename, content_bytes, sensitivity)
-    text = _extract_text(_path)
+    """Save file, extract text, chunk it, store chunks. Returns number of chunks.
+
+    The original filename is kept for display and citations; the file on disk gets
+    a content-hash suffix. Re-uploading identical content is a no-op; uploading a
+    changed file under the same name replaces its chunks.
+    """
+    display_name = _sanitize_filename(filename)
+    path, stored_name = save_upload(deal_id, filename, content_bytes, sensitivity)
+    text = _extract_text(path)
     chunks = _chunk_text(text, target_size=800)
     with _lock, _connect() as conn:
-        # Idempotent: re-uploading identical content (same hash-suffixed name)
-        # must not duplicate chunks. `IS` also matches deal_id = NULL.
+        # `IS` also matches deal_id = NULL.
         existing = conn.execute(
-            "SELECT COUNT(*) AS c FROM doc_chunks WHERE deal_id IS ? AND filename = ?",
-            (deal_id, final_name),
-        ).fetchone()["c"]
-        if existing:
-            return existing
+            "SELECT COUNT(*) AS c, COALESCE(MIN(source_hash), '') AS h FROM doc_chunks "
+            "WHERE deal_id IS ? AND filename = ?",
+            (deal_id, display_name),
+        ).fetchone()
+        if existing["c"] and existing["h"] == stored_name:
+            return existing["c"]
+        if existing["c"]:
+            conn.execute(
+                "DELETE FROM doc_chunks WHERE deal_id IS ? AND filename = ?",
+                (deal_id, display_name),
+            )
         for idx, chunk in enumerate(chunks):
             conn.execute(
                 """
-                INSERT INTO doc_chunks (deal_id, filename, sensitivity, chunk_idx, content)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT INTO doc_chunks (deal_id, filename, sensitivity, chunk_idx, content, source_hash)
+                VALUES (?, ?, ?, ?, ?, ?)
                 """,
-                (deal_id, final_name, sensitivity, idx, chunk),
+                (deal_id, display_name, sensitivity, idx, chunk, stored_name),
             )
         conn.commit()
     return len(chunks)

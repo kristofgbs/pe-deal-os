@@ -56,7 +56,9 @@ backend/
   orchestrator.py     # Layer 2: harness, retries, idempotency, background scheduler
   seed.py             # idempotent Belgian seed data
   main.py             # FastAPI server + all REST endpoints
-  tests/test_mvp.py   # 21 pytest checks
+  tests/test_mvp.py   # 26 pytest checks
+samples/
+  management_accounts_note.txt   # fictional file to try the upload + auto-DD flow
 frontend/
   vite.config.ts      # proxies /api and /health to http://127.0.0.1:8000
   src/
@@ -94,7 +96,7 @@ frontend/
 
 ```bash
 cd backend
-python3 -m pytest -q          # 21 passed
+python3 -m pytest -q          # 26 passed
 
 cd ../frontend
 npx tsc --noEmit && npm run build   # type check + production build OK
@@ -120,7 +122,9 @@ Live checks (backend running on 127.0.0.1:8000):
 2. **Run sourcing scan** — re-scores the 7 targets via `cheap` (public data) and queues
    one outreach draft per deal. Re-running never overwrites scores, memos or stages.
 3. **Open a deal** — drawer shows KBO/NBB/Gazette data, contacts, documents and audit trail.
-   Upload a data-room file (optional: auto-run DD).
+   Upload `samples/management_accounts_note.txt` (or any .txt/.csv/.pdf/.xlsx) and tick
+   *Auto-run DD after upload* to see indexing + DD findings in one go. Re-uploading the
+   same name with new content replaces the old chunks; identical content is a no-op.
 4. **Run DD** — QoE findings with `[filename#chunk_idx]` citations on the `eu` tier.
 5. **Run IC + red-team** — memo and adversarial critique side by side (with citations kept).
 6. **Run Ops KPI check** — finds the single Dec 2025 EBITDA alert (−24%) and queues a mail
