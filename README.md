@@ -74,12 +74,15 @@ Four agents cover the deal lifecycle — sourcing, due diligence, IC memo + red-
 Requires **Python 3.11+** only.
 
 ```bash
-# macOS / Linux
-./start.sh            # or double-click start.command in Finder
+# macOS / Linux (Terminal)
+./start.sh
 ```
 
+**macOS without Terminal:** double-click **`start.command`** in Finder.
+Do not double-click `start.sh` — macOS opens `.sh` files in Xcode instead of running them.
+
 ```cmd
-:: Windows
+:: Windows — double-click start.bat (or run it in cmd)
 start.bat
 ```
 

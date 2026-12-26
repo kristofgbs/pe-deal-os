@@ -17,9 +17,14 @@ rm -f backend/pe_os.db
 rm -rf backend/data/docs/*
 
 # 2. Start everything (one command, Python only)
-./start.sh            # macOS / Linux (or double-click start.command)
-start.bat             # Windows
+./start.sh            # macOS / Linux terminal
+
+# ...or, without the terminal: double-click start.command in Finder (macOS)
+#    or start.bat (Windows). Do NOT double-click start.sh — macOS opens it in Xcode.
 ```
+
+The Terminal window must stay open while you use the app. If the window shows an error,
+read it; when started by double-click the window now pauses instead of vanishing.
 
 The browser opens at **http://127.0.0.1:8000** and the terminal shows the **access code**:
 
@@ -150,6 +155,8 @@ same code once). To find the code later: `grep APP_PASSWORD .env`.
 
 | Symptom | Fix |
 |---------|-----|
+| "Nothing happens" on macOS after double-clicking | You probably double-clicked `start.sh` (opens in Xcode). Double-click **`start.command`** instead, or run `./start.sh` in Terminal. |
+| Terminal shows an error and closes | Double-click `start.command` now keeps the window open with the message. Send that text. |
 | Page asks for an access code you don't have | It is printed when `./start.sh` starts; or `grep APP_PASSWORD .env`. Set `APP_PASSWORD=` empty in `.env` and restart to disable it. |
 | Blank page / API errors | Check http://127.0.0.1:8000/health |
 | Wrong data from a previous demo | Stop the server (Ctrl+C), `rm -f backend/pe_os.db`, `rm -rf backend/data/docs/*`, run `./start.sh` again |
