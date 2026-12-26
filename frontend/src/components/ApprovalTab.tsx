@@ -1,0 +1,202 @@
+import { useState, useEffect, useCallback, useMemo } from "react";
+import { Mail, Clock, CheckCircle2, XCircle } from "lucide-react";
+import { api } from "../api";
+import type { ApprovalAction, ApprovalStatus } from "../types";
+
+interface Props {
+  onChanged?: () => void;
+}
+
+type Filter = "all" | ApprovalStatus;
+
+const ACTION_LABEL: Record<string, string> = {
+  send_mail: "Send email",
+  upload_drive: "Upload to Drive",
+  sync_crm_status: "Sync CRM status",
+  post_accounting: "Post accounting entry",
+};
+
+const STATUS_STYLE: Record<string, { bg: string; color: string; label: string }> = {
+  pending: { bg: "#fffbeb", color: "#b45309", label: "Pending approval" },
+  approved: { bg: "#ecfdf5", color: "#166534", label: "Approved" },
+  rejected: { bg: "#fef2f2", color: "#b91c1c", label: "Rejected" },
+};
+
+function fmtDateTime(ts: string | null | undefined): string {
+  if (!ts) return "—";
+  const iso = ts.includes("T") || ts.endsWith("Z") ? ts : ts.replace(" ", "T") + "Z";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime())
+    ? ts
+    : d.toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" });
+}
+
+export default function ApprovalTab({ onChanged }: Props) {
+  const [approvals, setApprovals] = useState<ApprovalAction[]>([]);
+  const [filter, setFilter] = useState<Filter>("all");
+  const [deciding, setDeciding] = useState<Set<number>>(new Set());
+  const [error, setError] = useState<string | null>(null);
+
+  // Fetch everything once and filter client-side so the pill counts are always accurate.
+  const load = useCallback(async () => {
+    try {
+      setApprovals(await api.listApprovals());
+      setError(null);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+    const iv = setInterval(load, 10000);
+    return () => clearInterval(iv);
+  }, [load]);
+
+  const counts = useMemo(
+    () => ({
+      all: approvals.length,
+      pending: approvals.filter((a) => a.status === "pending").length,
+      approved: approvals.filter((a) => a.status === "approved").length,
+      rejected: approvals.filter((a) => a.status === "rejected").length,
+    }),
+    [approvals]
+  );
+
+  const visible = useMemo(
+    () => (filter === "all" ? approvals : approvals.filter((a) => a.status === filter)),
+    [approvals, filter]
+  );
+
+  const handleDecision = async (id: number, decision: "approve" | "reject") => {
+    setDeciding((prev) => new Set([...prev, id]));
+    try {
+      await api.decideApproval(id, decision, "user");
+      await load();
+      onChanged?.();
+    } catch (err) {
+      alert((err as Error).message);
+      await load();
+    } finally {
+      setDeciding((prev) => {
+        const n = new Set(prev);
+        n.delete(id);
+        return n;
+      });
+    }
+  };
+
+  const FILTERS: { id: Filter; label: string; count: number }[] = [
+    { id: "all", label: "All", count: counts.all },
+    { id: "pending", label: "Pending", count: counts.pending },
+    { id: "approved", label: "Approved", count: counts.approved },
+    { id: "rejected", label: "Rejected", count: counts.rejected },
+  ];
+
+  return (
+    <div className="approvals-layout">
+      <div className="section-head">
+        <div className="section-title-row">
+          <Mail size={20} color="#2563eb" />
+          <div>
+            <div className="section-title">Approval inbox</div>
+            <div className="section-sub">
+              Side-effect actions stay pending until a human approves them
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="filter-pills">
+        {FILTERS.map((f) => (
+          <button
+            key={f.id}
+            className={`chip ${filter === f.id ? "active" : ""}`}
+            onClick={() => setFilter(f.id)}
+          >
+            {f.label} ({f.count})
+          </button>
+        ))}
+      </div>
+
+      {error && <div className="error-banner">{error}</div>}
+
+      {visible.length === 0 && !error && (
+        <div className="empty">
+          <h3>{filter === "all" ? "No approval requests yet" : `No ${filter} requests`}</h3>
+          <div className="empty-sub">
+            Run an agent (for example Sourcing or Ops) to queue mail, CRM or accounting actions here.
+          </div>
+        </div>
+      )}
+
+      <div className="approval-list">
+        {visible.map((a) => {
+          const st = STATUS_STYLE[a.status] ?? STATUS_STYLE.pending;
+          const busy = deciding.has(a.id);
+          return (
+            <div key={a.id} className="approval-card">
+              <div className="approval-header">
+                <div>
+                  <div className="approval-title">{ACTION_LABEL[a.action_type] || a.action_type}</div>
+                  <div className="approval-sub">
+                    queued by {a.agent_name} · request #{a.id}
+                  </div>
+                </div>
+                <span className="pill" style={{ background: st.bg, color: st.color }}>
+                  {st.label}
+                </span>
+              </div>
+              <div className="approval-meta">
+                <span>
+                  Target: <b>{a.target}</b>
+                </span>
+                <span>Sensitivity: {a.sensitivity}</span>
+                {a.deal_internal_id !== null && (
+                  <span>
+                    Deal #{a.deal_internal_id}
+                    {a.company_name ? ` · ${a.company_name}` : ""}
+                  </span>
+                )}
+                <span className="cell-mono">{fmtDateTime(a.created_at)}</span>
+              </div>
+              {a.reasoning && <div className="approval-reason">{a.reasoning}</div>}
+              <div className="approval-payload">{JSON.stringify(a.payload, null, 2)}</div>
+              {a.status === "approved" && a.result_text && (
+                <div className="approval-result">
+                  <CheckCircle2 size={14} /> {a.result_text}
+                </div>
+              )}
+              <div className="approval-actions">
+                {a.status === "pending" ? (
+                  <>
+                    <button
+                      className="btn approve sm"
+                      onClick={() => handleDecision(a.id, "approve")}
+                      disabled={busy}
+                    >
+                      {busy ? <Clock size={14} /> : <CheckCircle2 size={14} />}
+                      Approve &amp; execute
+                    </button>
+                    <button
+                      className="btn reject sm"
+                      onClick={() => handleDecision(a.id, "reject")}
+                      disabled={busy}
+                    >
+                      {busy ? <Clock size={14} /> : <XCircle size={14} />}
+                      Reject
+                    </button>
+                  </>
+                ) : (
+                  <span className="cell-mono">
+                    Decided {fmtDateTime(a.decided_at)}
+                  </span>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

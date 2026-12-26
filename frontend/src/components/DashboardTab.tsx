@@ -1,0 +1,660 @@
+import {
+  useState,
+  useEffect,
+  useCallback,
+  type ChangeEvent,
+  type ReactNode,
+} from "react";
+import {
+  Play,
+  RefreshCw,
+  Download,
+  FileText,
+  Activity,
+  AlertCircle,
+  Eye,
+  BarChart3,
+  Mail,
+  Link,
+  Clock,
+  Plus,
+} from "lucide-react";
+import { api } from "../api";
+import type { Deal, DealStage } from "../types";
+
+interface Props {
+  openDrawer?: (deal: Deal) => void;
+  deal?: Deal;
+  inDrawer?: boolean;
+  onRefresh?: () => void;
+}
+
+const STAGE_ORDER: DealStage[] = [
+  "sourced",
+  "screened",
+  "dd",
+  "ic",
+  "portfolio",
+  "passed",
+];
+const STAGE_LABEL: Record<DealStage, string> = {
+  sourced: "Sourced",
+  screened: "Screened",
+  dd: "Due Diligence",
+  ic: "Investment Comm.",
+  portfolio: "Portfolio",
+  passed: "Passed",
+};
+const STAGE_COLOR: Record<DealStage, string> = {
+  sourced: "#94a3b8",
+  screened: "#2563eb",
+  dd: "#ca8a04",
+  ic: "#4f46e5",
+  portfolio: "#0891b2",
+  passed: "#64748b",
+};
+const DD_FIELDS: { key: string; label: string }[] = [
+  { key: "revenue_concentration", label: "Revenue concentration" },
+  { key: "add_backs", label: "Add-backs" },
+  { key: "ebitda_bridge", label: "EBITDA bridge" },
+  { key: "working_capital_flags", label: "Working capital" },
+  { key: "missing_docs", label: "Missing documents" },
+  { key: "overall_assessment", label: "Overall assessment" },
+];
+
+function fmtEur(n: number | null | undefined): string {
+  if (n === null || n === undefined) return "—";
+  return "€" + Math.round(n).toLocaleString("en-GB");
+}
+
+function renderValue(v: unknown): string {
+  if (v === null || v === undefined || v === "") return "—";
+  if (Array.isArray(v)) return v.map((x) => renderValue(x)).join(" · ");
+  if (typeof v === "object") return JSON.stringify(v);
+  return String(v);
+}
+
+function fmtDateTime(ts: string | null | undefined): string {
+  if (!ts) return "—";
+  // SQLite datetime('now') values are UTC but come without a timezone marker.
+  const iso = ts.includes("T") || ts.endsWith("Z") ? ts : ts.replace(" ", "T") + "Z";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime())
+    ? ts
+    : d.toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" });
+}
+
+export default function DashboardTab({
+  openDrawer,
+  deal,
+  inDrawer = false,
+  onRefresh,
+}: Props) {
+  const [deals, setDeals] = useState<Deal[]>([]);
+  const [stats, setStats] = useState<any>({});
+  const [pipeline, setPipeline] = useState<any[]>([]);
+  const [query, setQuery] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [running, setRunning] = useState<{ [k: string]: boolean }>({});
+  const [uploading, setUploading] = useState(false);
+  const [autoDd, setAutoDd] = useState(false);
+  const [changingStage, setChangingStage] = useState(false);
+
+  const fetchData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [dBoard, dDeals] = await Promise.all([
+        api.dashboard(),
+        api.listDeals(query || undefined),
+      ]);
+      setStats(dBoard.stats);
+      setPipeline(dBoard.pipeline);
+      setDeals(dDeals);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setLoading(false);
+    }
+  }, [query]);
+
+  // The drawer renders its own deal prop and does not need dashboard data.
+  useEffect(() => {
+    if (!inDrawer) fetchData();
+  }, [fetchData, inDrawer]);
+
+  const runAgent = async (agentName: string, dealId?: number) => {
+    setRunning((prev) => ({ ...prev, [agentName]: true }));
+    try {
+      const res = await api.runAgent(agentName, dealId ?? null);
+      if (res.status !== "success") {
+        alert(`Agent run failed: ${(res as { error?: string }).error || res.status}`);
+      }
+      if (dealId !== undefined) await onRefresh?.();
+      else await fetchData();
+    } catch (e) {
+      alert((e as Error).message);
+    } finally {
+      setRunning((prev) => ({ ...prev, [agentName]: false }));
+    }
+  };
+
+  const handleExport = () => {
+    window.location.href = api.exportPipeline();
+  };
+
+  // ----------------------------------------------------------------------- //
+  // deal detail (drawer content)
+  // ----------------------------------------------------------------------- //
+  if (inDrawer && deal) {
+    const dd = (deal.dd_findings || {}) as Record<string, unknown>;
+    const ic = (deal.ic_memo || {}) as Record<string, unknown>;
+    const red = (deal.ic_redteam || {}) as Record<string, unknown>;
+    const documents = deal.documents || [];
+    const contacts = deal.contacts || [];
+    const auditTrail = deal.audit_trail || [];
+    const gazette = (deal.gazette_notes || {}) as Record<string, unknown>;
+    const gazetteEvents = Array.isArray(gazette.events)
+      ? (gazette.events as Record<string, string>[])
+      : [];
+    const ddKeys = Object.keys(dd).filter((k) => !k.startsWith("_"));
+    const hasDd = ddKeys.length > 0;
+    const icKeys = Object.keys(ic).filter(
+      (k) => !k.startsWith("_") && ic[k] !== null && ic[k] !== undefined
+    );
+    const redKeys = Object.keys(red).filter(
+      (k) => !k.startsWith("_") && red[k] !== null && red[k] !== undefined
+    );
+    const hasIc = icKeys.length > 0 || redKeys.length > 0;
+    const citations = Array.isArray(dd._citations) ? (dd._citations as string[]) : [];
+    const ddExtras = ddKeys.filter((k) => !DD_FIELDS.some((f) => f.key === k));
+    const inputId = `file-input-${deal.id}`;
+
+    return (
+      <div className="drawer-content">
+        {/* pipeline position */}
+        <div className="drawer-section">
+          <h4>
+            <Activity size={14} /> Pipeline position
+          </h4>
+          <div className="stage-row">
+            <select
+              className="deal-select"
+              value={deal.stage}
+              disabled={changingStage}
+              aria-label="Pipeline stage"
+              onChange={async (e: ChangeEvent<HTMLSelectElement>) => {
+                const stage = e.target.value as DealStage;
+                setChangingStage(true);
+                try {
+                  await api.setDealStage(deal.id, stage);
+                  await onRefresh?.();
+                } catch (err) {
+                  alert((err as Error).message);
+                  await onRefresh?.();
+                } finally {
+                  setChangingStage(false);
+                }
+              }}
+            >
+              {STAGE_ORDER.map((s) => (
+                <option key={s} value={s}>
+                  {STAGE_LABEL[s]}
+                </option>
+              ))}
+            </select>
+            <span className="score-chip">
+              Score <b>{deal.score}</b>/100
+            </span>
+            <span className={`pill ${deal.stage}`}>{STAGE_LABEL[deal.stage]}</span>
+          </div>
+        </div>
+
+        {/* KBO / NBB / Gazette */}
+        <div className="drawer-section">
+          <h4>
+            <Eye size={14} /> KBO / NBB / Gazette
+          </h4>
+          <div className="kv-grid">
+            <div className="kv-item">
+              <span className="kv-key">KBO number</span>
+              <span className="kv-val mono">{deal.kbo_number}</span>
+            </div>
+            <div className="kv-item">
+              <span className="kv-key">NACE code</span>
+              <span className="kv-val">{deal.nace_code || "—"}</span>
+            </div>
+            <div className="kv-item">
+              <span className="kv-key">Revenue (NBB)</span>
+              <span className="kv-val">{fmtEur(deal.revenue_eur)}</span>
+            </div>
+            <div className="kv-item">
+              <span className="kv-key">EBITDA (NBB)</span>
+              <span className="kv-val">{fmtEur(deal.ebitda_eur)}</span>
+            </div>
+            <div className="kv-item">
+              <span className="kv-key">Net income</span>
+              <span className="kv-val">{fmtEur(deal.net_income_eur)}</span>
+            </div>
+            <div className="kv-item">
+              <span className="kv-key">Debt</span>
+              <span className="kv-val">{fmtEur(deal.debt_eur)}</span>
+            </div>
+            <div className="kv-item">
+              <span className="kv-key">Sector</span>
+              <span className="kv-val">{deal.sector}</span>
+            </div>
+            <div className="kv-item">
+              <span className="kv-key">Region</span>
+              <span className="kv-val">{deal.region}</span>
+            </div>
+            <div className="kv-item full">
+              <span className="kv-key">Thesis fit</span>
+              <span className="kv-val">{deal.thesis_fit || "—"}</span>
+            </div>
+            <div className="kv-item full">
+              <span className="kv-key">Gazette events</span>
+              <span className="kv-val kv-small">
+                {gazetteEvents.length > 0
+                  ? gazetteEvents.map((ev, i) => (
+                      <div key={i}>
+                        {ev.date || "?"} · {ev.type || "event"}
+                        {ev.note ? ` — ${ev.note}` : ""}
+                      </div>
+                    ))
+                  : "—"}
+              </span>
+            </div>
+            <div className="kv-item full">
+              <span className="kv-key">Contacts</span>
+              <span className="kv-val kv-small">
+                {contacts.length > 0
+                  ? contacts
+                      .map((c) => `${c.name} (${c.role || "contact"}) · ${c.email || "—"}`)
+                      .join("  |  ")
+                  : "—"}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* documents */}
+        <div className="drawer-section">
+          <h4>
+            <FileText size={14} /> Documents
+          </h4>
+          <div className="doc-toolbar">
+            <button
+              className="btn sm primary"
+              disabled={uploading}
+              onClick={() => (document.getElementById(inputId) as HTMLInputElement | null)?.click()}
+            >
+              {uploading ? <RefreshCw size={14} /> : <Plus size={14} />}
+              {uploading ? "Uploading…" : "Upload"}
+            </button>
+            <label className="check-label">
+              <input type="checkbox" checked={autoDd} onChange={(e) => setAutoDd(e.target.checked)} />
+              Auto-run DD after upload
+            </label>
+            <input
+              id={inputId}
+              type="file"
+              accept=".txt,.csv,.pdf,.xlsx"
+              style={{ display: "none" }}
+              onChange={(e) => handleFileUpload(e, deal.id, autoDd, setUploading, onRefresh)}
+            />
+          </div>
+          <div className="doc-list">
+            {documents.map((d) => (
+              <div key={d.filename} className="doc-row">
+                <div className="doc-name">
+                  <FileText size={14} /> <span>{d.filename}</span>
+                </div>
+                <span className="pill conf">{d.sensitivity}</span>
+                <span className="cell-mono">{d.chunks} chunk{d.chunks === 1 ? "" : "s"}</span>
+              </div>
+            ))}
+            {documents.length === 0 && (
+              <div className="muted-note">No documents uploaded yet.</div>
+            )}
+          </div>
+        </div>
+
+        {/* run analysis */}
+        <div className="drawer-section">
+          <h4>
+            <Link size={14} /> Run analysis
+          </h4>
+          <div className="button-row">
+            <button
+              className="btn sm primary"
+              onClick={() => runAgent("dd", deal.id)}
+              disabled={!!running.dd}
+            >
+              {running.dd ? "Running…" : "Run DD (EU)"}
+            </button>
+            <button
+              className="btn sm primary"
+              onClick={() => runAgent("ic", deal.id)}
+              disabled={!!running.ic}
+            >
+              {running.ic ? "Running…" : "Run IC + red-team"}
+            </button>
+          </div>
+
+          {!hasDd && !hasIc && (
+            <div className="muted-note" style={{ marginTop: 10 }}>
+              Run DD to extract QoE findings with citations from the data room, then run IC
+              for the memo and the adversarial red-team review.
+            </div>
+          )}
+
+          {hasDd && (
+            <div className="findings">
+              <div className="field-label">Quality-of-earnings findings</div>
+              <div className="findings-body">
+                {DD_FIELDS.filter((f) => dd[f.key] !== null && dd[f.key] !== undefined).map((f) => (
+                  <div key={f.key}>
+                    <b>{f.label}:</b> {renderValue(dd[f.key])}
+                  </div>
+                ))}
+                {ddExtras.map((k) => (
+                  <div key={k}>
+                    <b>{k.replace(/_/g, " ")}:</b> {renderValue(dd[k])}
+                  </div>
+                ))}
+              </div>
+              {citations.length > 0 && (
+                <div style={{ marginTop: 8 }}>
+                  {citations.map((c, i) => (
+                    <span key={i} className="cite">
+                      {c}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {typeof dd._model_tier === "string" && (
+                <div className="chat-meta" style={{ marginTop: 6 }}>
+                  <span style={{ fontWeight: 700, color: "#2563eb" }}>MODEL TIER</span>{" "}
+                  {dd._model_tier} · confidential
+                </div>
+              )}
+            </div>
+          )}
+
+          {hasIc && (
+            <div className="memo-grid" style={{ marginTop: 12 }}>
+              <div className="memo-card">
+                <h5>
+                  IC memo{" "}
+                  <span className="memo-tier">
+                    {typeof ic._model_tier === "string" ? ic._model_tier : "eu"}
+                  </span>
+                </h5>
+                <div className="content">
+                  {icKeys.length === 0 && <span className="muted-note">No memo yet.</span>}
+                  {icKeys.map((k) => (
+                    <div key={k} className="memo-row">
+                      <span className="memo-key">{k.replace(/_/g, " ")}</span>
+                      <span>{renderValue(ic[k])}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="memo-card red">
+                <h5>
+                  Red-team critique{" "}
+                  <span className="memo-tier">
+                    {typeof red._model_tier === "string" ? red._model_tier : "eu"}
+                  </span>
+                </h5>
+                <div className="content">
+                  {redKeys.length === 0 && <span className="muted-note">No critique yet.</span>}
+                  {redKeys.map((k) => (
+                    <div key={k} className="memo-row">
+                      <span className="memo-key red-key">{k.replace(/_/g, " ")}</span>
+                      <span>{renderValue(red[k])}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* audit trail */}
+        <div className="drawer-section">
+          <h4>
+            <Activity size={14} /> Deal audit trail
+          </h4>
+          <div className="audit-trail">
+            {auditTrail.slice(0, 12).map((a) => (
+              <div key={a.id} className="audit-row">
+                <span className="cell-mono">{fmtDateTime(a.ts)}</span>
+                <span className="audit-actor">{a.actor}</span>
+                <span className="audit-action">{a.action}</span>
+                {a.model_tier && <span className="pill tier-pill">{a.model_tier}</span>}
+              </div>
+            ))}
+            {auditTrail.length === 0 && (
+              <div className="muted-note">No audit entries for this deal yet.</div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ----------------------------------------------------------------------- //
+  // dashboard overview
+  // ----------------------------------------------------------------------- //
+  const maxBar = Math.max(1, ...pipeline.map((p) => p.count));
+
+  return (
+    <div>
+      <div className="kpi-grid">
+        <KpiCard
+          label="Active deals"
+          value={stats.active_deals ?? 0}
+          trend="in pipeline"
+          icon={<BarChart3 size={20} color="#2563eb" />}
+        />
+        <KpiCard
+          label="Avg score"
+          value={stats.avg_score ?? 0}
+          trend="out of 100"
+          icon={<Play size={20} color="#0891b2" />}
+        />
+        <KpiCard
+          label="Pending approvals"
+          value={stats.pending_approvals ?? 0}
+          trend="awaiting a human"
+          icon={<Mail size={20} color="#b91c1c" />}
+        />
+        <KpiCard
+          label="Portfolio alerts"
+          value={stats.portfolio_alerts ?? 0}
+          trend={stats.portfolio_alerts ? "needs attention" : "all on budget"}
+          icon={<AlertCircle size={20} color="#ca8a04" />}
+        />
+        <KpiCard
+          label="Agent runs"
+          value={stats.agent_runs ?? 0}
+          trend="orchestrated"
+          icon={<Clock size={20} color="#4f46e5" />}
+        />
+        <KpiCard
+          label="Est. model cost"
+          value={`$${Number(stats.model_cost_usd ?? 0).toFixed(4)}`}
+          trend={stats.llm_calls ? `${stats.llm_calls} LLM calls` : "no LLM calls yet"}
+          icon={<Link size={20} color="#64748b" />}
+        />
+      </div>
+
+      <div className="section">
+        <div className="section-head">
+          <div>
+            <div className="section-title">Pipeline by stage</div>
+            <div className="section-sub">Live view of all deals in the database</div>
+          </div>
+        </div>
+        <div className="bar-chart">
+          <div className="chart-title">Deals per stage</div>
+          <div className="bar-group">
+            {STAGE_ORDER.map((s) => {
+              const count = pipeline.find((p) => p.stage === s)?.count ?? 0;
+              const h = count > 0 ? Math.max(8, Math.round((count / maxBar) * 100)) : 0;
+              return (
+                <div key={s} className="bar-col">
+                  <div className="bar-track">
+                    <div
+                      className="bar-fill"
+                      style={{ height: `${h}%`, background: STAGE_COLOR[s] }}
+                    >
+                      <span className="val">{count}</span>
+                    </div>
+                  </div>
+                  <div className="label" title={STAGE_LABEL[s]}>
+                    {STAGE_LABEL[s]}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      <div className="section">
+        <div className="section-head">
+          <div>
+            <div className="section-title">Deals</div>
+            <div className="section-sub">KBO / NBB / Gazette enriched Belgian SMEs</div>
+          </div>
+          <div className="button-bar">
+            <button
+              className="btn primary"
+              onClick={() => runAgent("sourcing")}
+              disabled={!!running.sourcing}
+            >
+              {running.sourcing ? <RefreshCw size={16} /> : <Play size={16} />}
+              {running.sourcing ? "Sourcing…" : "Run sourcing scan"}
+            </button>
+            <button className="btn" onClick={() => runAgent("ops")} disabled={!!running.ops}>
+              {running.ops ? "Running…" : "Run Ops KPI check"}
+            </button>
+            <button className="btn" onClick={handleExport}>
+              <Download size={16} /> Export pipeline .xlsx
+            </button>
+          </div>
+        </div>
+        <div className="search-box" style={{ marginBottom: 12 }}>
+          <input
+            placeholder="Search company, sector, region or stage…"
+            value={query}
+            onChange={(e: ChangeEvent<HTMLInputElement>) => setQuery(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && fetchData()}
+          />
+        </div>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style={{ width: "27%" }}>Company</th>
+                <th style={{ width: "13%" }}>KBO</th>
+                <th style={{ width: "16%" }}>Sector</th>
+                <th style={{ width: "13%" }}>Region</th>
+                <th style={{ width: "11%" }}>Stage</th>
+                <th style={{ width: "7%" }}>Score</th>
+                <th style={{ width: "13%" }}>Thesis fit</th>
+              </tr>
+            </thead>
+            <tbody>
+              {deals.map((d) => (
+                <tr
+                  key={d.id}
+                  onClick={() => openDrawer?.(d)}
+                  style={{ cursor: "pointer" }}
+                  title="Open deal detail"
+                >
+                  <td>
+                    <div className="company-name">{d.company_name}</div>
+                    <div className="cell-mono">{d.website || "—"}</div>
+                  </td>
+                  <td className="cell-mono">{d.kbo_number}</td>
+                  <td>{d.sector}</td>
+                  <td>{d.region}</td>
+                  <td>
+                    <span className={`pill ${d.stage}`}>{STAGE_LABEL[d.stage]}</span>
+                  </td>
+                  <td className="score-cell">{d.score}</td>
+                  <td className="thesis-cell" title={d.thesis_fit || ""}>
+                    {d.thesis_fit || "—"}
+                  </td>
+                </tr>
+              ))}
+              {deals.length === 0 && !loading && (
+                <tr>
+                  <td colSpan={7} className="table-empty">
+                    No deals found. Run a sourcing scan or change your search.
+                  </td>
+                </tr>
+              )}
+              {loading && (
+                <tr>
+                  <td colSpan={7} className="table-empty">
+                    Loading…
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function KpiCard({
+  label,
+  value,
+  trend,
+  icon,
+}: {
+  label: string;
+  value: ReactNode;
+  trend: string;
+  icon: ReactNode;
+}) {
+  return (
+    <div className="kpi-card">
+      <div className="kpi-top">
+        <div className="kpi-label">{label}</div>
+        <div className="kpi-icon">{icon}</div>
+      </div>
+      <div className="kpi-value">{value}</div>
+      <div className="kpi-trend">{trend}</div>
+    </div>
+  );
+}
+
+function handleFileUpload(
+  e: ChangeEvent<HTMLInputElement>,
+  dealId: number,
+  autoDd: boolean,
+  setUploading: (v: boolean) => void,
+  onRefresh?: () => void
+) {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  setUploading(true);
+  (async () => {
+    try {
+      await api.uploadDocument(dealId, file, autoDd, "confidential");
+      await onRefresh?.();
+    } catch (err) {
+      alert((err as Error).message);
+    } finally {
+      setUploading(false);
+      e.target.value = "";
+    }
+  })();
+}

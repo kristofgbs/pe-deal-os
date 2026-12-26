@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+backend/.venv/
+
+# Local database + generated document store (recreated on first start)
+backend/pe_os.db
+backend/pe_os.db-*
+backend/data/docs/*
+!backend/data/docs/.gitkeep
+
+# Node
+frontend/node_modules/
+frontend/dist/
+*.tsbuildinfo
+
+# Secrets, env and logs (never commit)
+.env
+.logs/
+*.log
+
+# OS
+.DS_Store

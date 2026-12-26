@@ -1,0 +1,515 @@
+"""Backend MVP tests — real commands, no faked results.
+
+Run:  cd backend && python -m pytest
+"""
+
+from fastapi.testclient import TestClient
+
+import main
+
+
+client = TestClient(main.app)
+
+
+# --------------------------------------------------------------------------- #
+# health
+# --------------------------------------------------------------------------- #
+def test_health():
+    r = client.get("/health")
+    assert r.status_code == 200
+    assert r.json()["status"] == "ok"
+
+
+# --------------------------------------------------------------------------- #
+# Layer 6: model router privacy
+# --------------------------------------------------------------------------- #
+def test_confidential_never_cheap():
+    from model_router import route_llm, FRONTIER_EU_APPROVED
+
+    r1 = route_llm("prompt", data_classification="confidential", task_complexity="simple", agent_name="dd")
+    assert r1["tier"] != "cheap", f"confidential must not hit cheap, got {r1['tier']}"
+    assert r1["tier"] == "eu"
+
+    r2 = route_llm("hard prompt", data_classification="confidential", task_complexity="hard", agent_name="ic")
+    # frontier only allowed if FRONTIER_EU_APPROVED; otherwise fallback to eu
+    assert r2["tier"] in ("eu", "frontier")
+    if not FRONTIER_EU_APPROVED:
+        assert r2["tier"] == "eu"
+        assert r2.get("policy_fallback") is True
+
+    # public can use cheap
+    r3 = route_llm("prompt", data_classification="public", task_complexity="simple", agent_name="sourcing")
+    assert r3["tier"] == "cheap"
+
+
+def test_audit_logs_llm_call():
+    from model_router import route_llm
+    route_llm("audit test", data_classification="public", task_complexity="simple", agent_name="test-agent")
+    logs = client.get("/api/audit-logs?limit=10").json()
+    assert any(l["action"] == "llm_call" and l["actor"] == "test-agent" for l in logs)
+
+
+# --------------------------------------------------------------------------- #
+# Layer 4: side-effect tools blocked & queued; approve executes once
+# --------------------------------------------------------------------------- #
+def test_side_effect_tools_queued():
+    from db import create_approval_action, get_approvals, decide_approval
+
+    before = len(get_approvals(status="pending"))
+    aid = create_approval_action(
+        deal_id=None,
+        agent_name="sourcing",
+        action_type="send_mail",
+        target="test@example.be",
+        payload={"to": "test@example.be", "subject": "hi", "body": "body"},
+        reasoning="test",
+        sensitivity="public",
+        idempotency_key="test:idem:mail:1",
+    )
+    rows = get_approvals(status="pending")
+    assert len(rows) == before + 1
+    assert rows[0]["id"] == aid
+    assert rows[0]["status"] == "pending"
+
+    # idempotency: same key -> same row, no duplicate
+    aid2 = create_approval_action(
+        deal_id=None,
+        agent_name="sourcing",
+        action_type="send_mail",
+        target="test@example.be",
+        payload={"to": "test@example.be", "subject": "hi", "body": "body"},
+        reasoning="test",
+        sensitivity="public",
+        idempotency_key="test:idem:mail:1",
+    )
+    assert aid2 == aid
+
+    # approve executes once
+    row = decide_approval(aid, "approve", actor="tester")
+    assert row is not None
+    assert row["status"] == "approved"
+    # second approve on same row -> None (already decided)
+    row2 = decide_approval(aid, "approve", actor="tester")
+    assert row2 is None
+
+
+def test_no_put_patch_delete_on_audit_logs():
+    r_put = client.put("/api/audit-logs/1", json={})
+    assert r_put.status_code == 404
+    r_patch = client.patch("/api/audit-logs/1", json={})
+    assert r_patch.status_code == 404
+    r_del = client.delete("/api/audit-logs/1")
+    assert r_del.status_code == 404
+
+
+# --------------------------------------------------------------------------- #
+# Document upload -> chunk -> cited search
+# --------------------------------------------------------------------------- #
+def test_document_upload_and_search():
+    # create a company + deal first
+    from db import upsert_company, upsert_deal
+    cid = upsert_company("Test Co BV", "0999.888.777", sector="Test", region="Testland")
+    did = upsert_deal(cid, stage="screened", score=50)
+
+    content = b"Customer concentration is high. Top client ACME NV is 50% of revenue."
+    data = {"deal_id": str(did), "auto_run_dd": "false", "sensitivity": "confidential"}
+    files = {"file": ("concentration.txt", content, "text/plain")}
+    r = client.post("/api/documents/upload", data=data, files=files)
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert data["chunks_indexed"] >= 1
+
+    s = client.get("/api/documents/search?q=concentration&deal_id=" + str(did)).json()
+    assert len(s) >= 1
+    assert s[0]["citation"].endswith("#0") or s[0]["citation"].endswith("#1")
+    assert "concentration" in s[0]["content"].lower() or "ACME" in s[0]["content"]
+
+
+# --------------------------------------------------------------------------- #
+# End-to-end: Sourcing -> DD -> IC + red-team -> Ops alert -> Chat answer
+# --------------------------------------------------------------------------- #
+def test_end_to_end_flow():
+    # Sourcing
+    r = client.post("/api/orchestrator/run", json={"agent_name": "sourcing"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["status"] == "success"
+    deals = body["result"]["results"]
+    assert len(deals) == 7
+    deal_id = deals[0]["deal_id"]
+
+    # DD
+    r = client.post("/api/orchestrator/run", json={"agent_name": "dd", "deal_id": deal_id})
+    assert r.status_code == 200
+    dd = r.json()["result"]
+    assert "dd_findings" in dd
+    assert "_citations" in dd["dd_findings"]
+
+    # IC + red-team
+    r = client.post("/api/orchestrator/run", json={"agent_name": "ic", "deal_id": deal_id})
+    assert r.status_code == 200
+    ic = r.json()["result"]
+    assert "ic_memo" in ic
+    assert "ic_redteam" in ic
+
+    # Ops alert
+    r = client.post("/api/orchestrator/run", json={"agent_name": "ops"})
+    assert r.status_code == 200
+    ops = r.json()["result"]
+    assert "alerts" in ops
+
+    # Chat answer grounded
+    r = client.post("/api/chat", json={"message": "What is the stage of deal?", "deal_id": deal_id})
+    assert r.status_code == 200
+    chat = r.json()
+    assert "answer" in chat
+    assert "tier" in chat
+    assert "privacy" in chat
+
+
+def test_dashboard_and_approvals_200():
+    assert client.get("/api/dashboard").status_code == 200
+    assert client.get("/api/deals").status_code == 200
+    assert client.get("/api/approvals").status_code == 200
+    r = client.get("/api/audit-logs")
+    assert r.status_code == 200
+    assert isinstance(r.json(), list)
+
+
+def test_export_xlsx_200():
+    r = client.get("/api/deals/export.xlsx")
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("application/vnd.openxmlformats")
+    assert r.content[:2] == b"PK"  # real zip/xlsx container
+
+
+# --------------------------------------------------------------------------- #
+# Seed contract
+# --------------------------------------------------------------------------- #
+def _seeded_deals():
+    import seed
+    from db import get_deals
+
+    seed.seed()
+    return get_deals()
+
+
+def test_seed_contract_and_idempotency():
+    import db
+    import seed
+    from db import get_approvals, get_deals, get_portfolio_kpis, get_scheduled_jobs
+    from datetime import datetime, timezone
+
+    deals = _seeded_deals()
+    assert len(deals) == 7
+    stages = [d["stage"] for d in deals]
+    assert stages.count("portfolio") == 2
+    assert "dd" in stages
+
+    kpis = get_portfolio_kpis()
+    assert len(kpis) == 12  # 2 deals x 6 months
+    alert_rows = [k for k in kpis if k["alert_flag"] == 1]
+    assert len(alert_rows) == 1
+    assert alert_rows[0]["month"] == "2025-12"
+
+    # exactly one seed month is >15% below EBITDA budget
+    below = []
+    for k in kpis:
+        var = (k["ebitda_actual"] - k["ebitda_budget"]) / abs(k["ebitda_budget"]) * 100
+        if var < -15:
+            below.append((k["deal_id"], k["month"]))
+    assert below == [(alert_rows[0]["deal_id"], "2025-12")]
+
+    # 3 confidential data-room files indexed
+    with db._lock, db._connect() as conn:
+        doc_rows = conn.execute("SELECT filename, sensitivity, deal_id FROM doc_chunks").fetchall()
+    assert len({r["filename"] for r in doc_rows}) == 3
+    assert all(r["sensitivity"] == "confidential" and r["deal_id"] is not None for r in doc_rows)
+
+    assert len(get_approvals(status="pending")) == 2
+
+    jobs = get_scheduled_jobs()
+    assert len(jobs) == 2
+    now = datetime.now(timezone.utc)
+    for job in jobs:
+        assert datetime.fromisoformat(job["next_run_at"]) > now  # never fires on startup
+
+    # second seed call is a no-op
+    chunk_count = len(doc_rows)
+    seed.seed()
+    assert len(get_deals()) == 7
+    assert len(get_approvals(status="pending")) == 2
+    with db._lock, db._connect() as conn:
+        assert conn.execute("SELECT COUNT(*) AS c FROM doc_chunks").fetchone()["c"] == chunk_count
+        assert conn.execute("SELECT COUNT(*) AS c FROM contacts").fetchone()["c"] == 7
+
+
+# --------------------------------------------------------------------------- #
+# Privacy: chat never leaks confidential documents to cheap
+# --------------------------------------------------------------------------- #
+def test_chat_all_deals_with_confidential_chunk_uses_eu():
+    _seeded_deals()
+    r = client.post("/api/chat", json={"message": "What does the data room say about customer concentration?"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["tier"] == "eu", "confidential chunk retrieved in All-deals chat must not hit cheap"
+    assert body["privacy"] == "CONFIDENTIAL -> EU"
+    assert body["tier_label"] != "cheap (public)"
+    assert any("customer_concentration" in c for c in body["citations"])
+    assert "customer" in body["answer"].lower()
+
+    logs = client.get("/api/audit-logs?limit=20").json()
+    chat_call = next(l for l in logs if l["action"] == "llm_call" and l["actor"] == "chat")
+    assert chat_call["sensitivity"] == "confidential"
+    assert chat_call["model_tier"] == "eu"
+
+
+def test_chat_validation_and_grounded_answer():
+    deals = _seeded_deals()
+    assert client.post("/api/chat", json={"message": "   "}).status_code == 400
+    assert client.post("/api/chat", json={"message": "hi", "deal_id": 999999}).status_code == 404
+    assert client.post("/api/chat", json={"message": "x" * 3000}).status_code == 400
+
+    deal_id = deals[0]["id"]
+    r = client.post("/api/chat", json={"message": "What is the status of this deal?", "deal_id": deal_id})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["tier"] == "eu"
+    assert body["privacy"] == "CONFIDENTIAL -> EU"
+    assert deals[0]["company_name"] in body["answer"]
+    assert "Mock mode" in body["answer"]
+
+    # portfolio-wide question about alerts is answered from the KPI table
+    r = client.post("/api/chat", json={"message": "Welke deals hebben een EBITDA alert?"})
+    assert r.status_code == 200
+    assert "missed EBITDA budget" in r.json()["answer"]
+
+
+# --------------------------------------------------------------------------- #
+# Stage endpoint supports JSON (frontend) and form (curl)
+# --------------------------------------------------------------------------- #
+def test_stage_update_json_and_form():
+    deals = _seeded_deals()
+    deal_id = deals[-1]["id"]
+    r = client.post(f"/api/deals/{deal_id}/stage", json={"stage": "screened"})
+    assert r.status_code == 200, r.text
+    assert r.json()["stage"] == "screened"
+    assert client.get(f"/api/deals/{deal_id}").json()["stage"] == "screened"
+
+    r = client.post(f"/api/deals/{deal_id}/stage", data={"stage": "sourced"})
+    assert r.status_code == 200
+    assert r.json()["stage"] == "sourced"
+
+    assert client.post(f"/api/deals/{deal_id}/stage", json={"stage": "bogus"}).status_code == 400
+    assert client.post("/api/deals/999999/stage", json={"stage": "dd"}).status_code == 404
+
+
+# --------------------------------------------------------------------------- #
+# Agents: non-destructive re-runs + idempotent side-effect requests
+# --------------------------------------------------------------------------- #
+def test_sourcing_rerun_is_nondestructive_and_idempotent():
+    from db import get_approvals, get_contacts
+
+    before = _seeded_deals()
+    snapshot = {d["id"]: (d["stage"], d["score"], d["thesis_fit"]) for d in before}
+    pending_before = len(get_approvals(status="pending"))
+
+    for _ in range(2):
+        r = client.post("/api/orchestrator/run", json={"agent_name": "sourcing"})
+        assert r.status_code == 200
+        assert r.json()["status"] == "success"
+
+    after = client.get("/api/deals").json()
+    assert len(after) == 7
+    for d in after:
+        assert (d["stage"], d["score"], d["thesis_fit"]) == snapshot[d["id"]], "sourcing must not overwrite existing deals"
+        assert len(get_contacts(d["company_id"])) == 1, "contacts must not duplicate"
+
+    pending_after = get_approvals(status="pending")
+    assert len(pending_after) == pending_before + 7  # one outreach draft per deal
+    r = client.post("/api/orchestrator/run", json={"agent_name": "sourcing"})
+    assert r.status_code == 200
+    assert len(get_approvals(status="pending")) == pending_before + 7
+
+
+def test_ops_single_alert_and_deduped_actions():
+    from db import get_approvals
+
+    _seeded_deals()
+    pending_before = len(get_approvals(status="pending"))
+
+    r1 = client.post("/api/orchestrator/run", json={"agent_name": "ops"})
+    assert r1.status_code == 200
+    ops = r1.json()["result"]
+    assert len(ops["alerts"]) == 1
+    assert ops["alerts"][0]["month"] == "2025-12"
+    assert ops["alerts"][0]["variance_pct"] < -15
+
+    pending = get_approvals(status="pending")
+    new = [p for p in pending if p["idempotency_key"].startswith("ops:alert:")]
+    assert len(new) == 2, "Ops must queue one follow-up mail + one CRM sync"
+    assert {p["action_type"] for p in new} == {"send_mail", "sync_crm_status"}
+    assert all(p["sensitivity"] == "confidential" for p in new)
+    assert all(p["status"] == "pending" for p in new)
+    assert len(pending) == pending_before + 2
+
+    # re-running Ops must not flood the Approval Inbox with duplicates
+    r2 = client.post("/api/orchestrator/run", json={"agent_name": "ops"})
+    assert r2.status_code == 200
+    assert len(get_approvals(status="pending")) == pending_before + 2
+
+
+def test_dd_rerun_preserves_ic_and_stage():
+    deals = _seeded_deals()
+    dd_deal = next(d for d in deals if d["stage"] == "dd")
+
+    assert client.post("/api/orchestrator/run", json={"agent_name": "dd", "deal_id": dd_deal["id"]}).status_code == 200
+    r = client.post("/api/orchestrator/run", json={"agent_name": "ic", "deal_id": dd_deal["id"]})
+    assert r.status_code == 200
+    ic_result = r.json()["result"]
+    assert ic_result["ic_memo"]["summary"]
+    assert ic_result["ic_redteam"]["recommendation"] in ("approve", "conditional", "reject")
+    assert ic_result["ic_memo"]["_model_tier"] == "eu"  # frontier not approved by default
+
+    # Re-running DD must not wipe the IC memo / red-team or demote the stage.
+    assert client.post("/api/orchestrator/run", json={"agent_name": "dd", "deal_id": dd_deal["id"]}).status_code == 200
+    deal = client.get(f"/api/deals/{dd_deal['id']}").json()
+    assert deal["stage"] == "ic"
+    assert deal["ic_memo"]["summary"] == ic_result["ic_memo"]["summary"]
+    assert deal["ic_redteam"]["recommendation"] == ic_result["ic_redteam"]["recommendation"]
+    assert deal["dd_findings"]["_citations"], "DD findings must carry citations"
+
+    # IC runs on the confidential EU tier
+    logs = client.get(f"/api/audit-logs?deal_id={dd_deal['id']}&limit=50").json()
+    ic_calls = [l for l in logs if l["action"] == "llm_call" and l["actor"] in ("ic", "ic-redteam")]
+    assert ic_calls and all(l["model_tier"] == "eu" and l["sensitivity"] == "confidential" for l in ic_calls)
+
+
+# --------------------------------------------------------------------------- #
+# Orchestrator: idempotent replay + fast permanent failure
+# --------------------------------------------------------------------------- #
+def test_orchestrator_idempotent_replay():
+    payload = {"agent_name": "sourcing", "idempotency_key": "test:replay:1"}
+    r1 = client.post("/api/orchestrator/run", json=payload)
+    assert r1.status_code == 200
+    b1 = r1.json()
+    assert b1["status"] == "success"
+    assert not b1.get("idempotent_replay")
+
+    runs_after_first = client.get("/api/orchestrator/runs").json()
+    r2 = client.post("/api/orchestrator/run", json=payload)
+    assert r2.status_code == 200
+    b2 = r2.json()
+    assert b2["run_id"] == b1["run_id"]
+    assert b2.get("idempotent_replay") is True
+    assert b2["result"] == b1["result"]
+    assert len(client.get("/api/orchestrator/runs").json()) == len(runs_after_first)
+
+
+def test_orchestrator_permanent_failure_is_fast_and_retryable():
+    import time
+
+    start = time.time()
+    r = client.post("/api/orchestrator/run", json={"agent_name": "dd"})  # dd needs a deal_id
+    assert time.time() - start < 2, "configuration errors must not burn retry backoff"
+    assert r.status_code == 200
+    body = r.json()
+    assert body["status"] == "failed_permanent"
+    assert body["trace"]["attempts"] == 1
+    assert "deal_id" in body["error"]
+
+    run_id = body["run_id"]
+    retry = client.post(f"/api/orchestrator/runs/{run_id}/retry")
+    assert retry.status_code == 200
+    assert retry.json()["status"] == "failed_permanent"
+
+    # a successful run cannot be 'retried'
+    ok = client.post("/api/orchestrator/run", json={"agent_name": "ops"}).json()
+    assert client.post(f"/api/orchestrator/runs/{ok['run_id']}/retry").status_code == 400
+    assert client.post("/api/orchestrator/runs/999999/retry").status_code == 404
+    assert client.post("/api/orchestrator/run", json={"agent_name": "nope"}).status_code == 400
+
+
+# --------------------------------------------------------------------------- #
+# Documents: validation + dedupe
+# --------------------------------------------------------------------------- #
+def test_upload_validation_and_dedupe():
+    from db import upsert_company, upsert_deal
+
+    cid = upsert_company("Upload Test BV", "0111.222.333")
+    did = upsert_deal(cid, stage="screened", score=60)
+    content = b"Working capital peg is EUR 1,950,000. Receivables days increased to 63."
+    files = {"file": ("wc.txt", content, "text/plain")}
+    data = {"deal_id": str(did), "auto_run_dd": "false", "sensitivity": "confidential"}
+
+    r1 = client.post("/api/documents/upload", data=data, files=files)
+    r2 = client.post("/api/documents/upload", data=data, files={"file": ("wc.txt", content, "text/plain")})
+    assert r1.status_code == r2.status_code == 200
+    assert r1.json()["chunks_indexed"] == r2.json()["chunks_indexed"] >= 1
+
+    deal = client.get(f"/api/deals/{did}").json()
+    assert len(deal["documents"]) == 1
+    assert deal["documents"][0]["chunks"] == r1.json()["chunks_indexed"]
+    hits = client.get(f"/api/documents/search?q=receivables&deal_id={did}").json()
+    assert len(hits) == 1, "duplicate chunks must not be indexed twice"
+
+    bad_ext = client.post("/api/documents/upload", data=data, files={"file": ("virus.exe", b"MZ", "application/octet-stream")})
+    assert bad_ext.status_code == 400
+    bad_sens = client.post("/api/documents/upload", data={**data, "sensitivity": "secret"}, files=files)
+    assert bad_sens.status_code == 400
+    too_big = client.post("/api/documents/upload", data=data, files={"file": ("big.txt", b"a" * (5 * 1024 * 1024 + 1), "text/plain")})
+    assert too_big.status_code == 413
+    missing_deal = client.post("/api/documents/upload", data={**data, "deal_id": "999999"}, files=files)
+    assert missing_deal.status_code == 404
+
+
+# --------------------------------------------------------------------------- #
+# Approvals via API: only approve executes once + audit trail entry
+# --------------------------------------------------------------------------- #
+def test_approval_api_decision_flow():
+    _seeded_deals()
+    pending = client.get("/api/approvals?status=pending").json()
+    assert len(pending) == 2
+    mail_action = next(a for a in pending if a["action_type"] == "send_mail")
+    crm_action = next(a for a in pending if a["action_type"] == "sync_crm_status")
+
+    r = client.post(f"/api/approvals/{mail_action['id']}/decision", json={"decision": "approve", "actor": "tester"})
+    assert r.status_code == 200
+    assert r.json()["decision"] == "approve"
+    assert "Email sent" in r.json()["result_text"]
+
+    # second decision on the same row is refused, invalid decisions are refused
+    assert client.post(f"/api/approvals/{mail_action['id']}/decision", json={"decision": "approve"}).status_code == 404
+    assert client.post(f"/api/approvals/{crm_action['id']}/decision", json={"decision": "maybe"}).status_code == 400
+
+    r = client.post(f"/api/approvals/{crm_action['id']}/decision", json={"decision": "reject"})
+    assert r.status_code == 200
+    assert r.json()["result_text"] is None
+
+    assert client.get("/api/approvals?status=pending").json() == []
+    assert len(client.get("/api/approvals?status=approved").json()) == 1
+    assert len(client.get("/api/approvals?status=rejected").json()) == 1
+    assert client.get("/api/approvals?status=bogus").status_code == 400
+
+    logs = client.get("/api/audit-logs?limit=50").json()
+    approve_logs = [l for l in logs if l["action"] == "approval_approve"]
+    reject_logs = [l for l in logs if l["action"] == "approval_reject"]
+    assert len(approve_logs) == 1 and approve_logs[0]["actor"] == "tester"
+    assert len(reject_logs) == 1
+
+
+def test_dashboard_and_stats_reflect_data():
+    _seeded_deals()
+    dash = client.get("/api/dashboard").json()
+    assert dash["stats"]["active_deals"] == 7
+    assert dash["stats"]["pending_approvals"] == 2
+    assert dash["stats"]["portfolio_alerts"] == 1
+    assert dash["stats"]["model_cost_usd"] == 0.0  # nothing routed yet
+    stages = {p["stage"]: p["count"] for p in dash["pipeline"]}
+    assert stages["portfolio"] == 2 and stages["dd"] == 1
+
+    # routing an LLM call shows up in stats as an estimated cost
+    client.post("/api/orchestrator/run", json={"agent_name": "ops"})
+    stats = client.get("/api/stats").json()
+    assert stats["llm_calls"] >= 1
+    assert stats["model_cost_usd"] > 0
