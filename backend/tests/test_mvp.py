@@ -3,6 +3,9 @@
 Run:  cd backend && python -m pytest
 """
 
+import json
+
+import pytest
 from fastapi.testclient import TestClient
 
 import main
@@ -138,19 +141,36 @@ def test_end_to_end_flow():
     assert len(deals) == 7
     deal_id = deals[0]["deal_id"]
 
+    # DD needs a data room: upload a document before running it
+    up = client.post(
+        "/api/documents/upload",
+        data={"deal_id": str(deal_id), "auto_run_dd": "false", "sensitivity": "confidential"},
+        files={
+            "file": (
+                "management_accounts.txt",
+                b"EBITDA reached EUR 2.05 million. Top-5 customers represent 42% of revenue. "
+                b"Receivables days increased to 63. One-off legal fees of EUR 240,000 were added back.",
+                "text/plain",
+            )
+        },
+    )
+    assert up.status_code == 200
+
     # DD
     r = client.post("/api/orchestrator/run", json={"agent_name": "dd", "deal_id": deal_id})
     assert r.status_code == 200
     dd = r.json()["result"]
     assert "dd_findings" in dd
     assert "_citations" in dd["dd_findings"]
+    assert dd["dd_findings"]["_mock"] is True
 
-    # IC + red-team
+    # IC + red-team (reads the data room itself)
     r = client.post("/api/orchestrator/run", json={"agent_name": "ic", "deal_id": deal_id})
     assert r.status_code == 200
     ic = r.json()["result"]
     assert "ic_memo" in ic
     assert "ic_redteam" in ic
+    assert ic["ic_memo"]["_citations"]
 
     # Ops alert
     r = client.post("/api/orchestrator/run", json={"agent_name": "ops"})
@@ -325,11 +345,21 @@ def test_sourcing_rerun_is_nondestructive_and_idempotent():
         assert (d["stage"], d["score"], d["thesis_fit"]) == snapshot[d["id"]], "sourcing must not overwrite existing deals"
         assert len(get_contacts(d["company_id"])) == 1, "contacts must not duplicate"
 
+    # Outreach rules: no email to companies already in portfolio (Ghent Solar,
+    # Leuven Biotech), no second email to Jan Peeters (seed draft exists) ->
+    # only 4 new drafts for the 4 remaining targets.
     pending_after = get_approvals(status="pending")
-    assert len(pending_after) == pending_before + 7  # one outreach draft per deal
+    assert len(pending_after) == pending_before + 4
+    mails = [a for a in pending_after if a["action_type"] == "send_mail"]
+    assert sum(1 for a in mails if a["target"] == "jan.peeters@flandershvac.be") == 1
+    portfolio_deal_ids = {d["id"] for d in after if d["stage"] == "portfolio"}
+    assert not any(a["deal_id"] in portfolio_deal_ids for a in mails), "no investment emails to portfolio companies"
+
     r = client.post("/api/orchestrator/run", json={"agent_name": "sourcing"})
     assert r.status_code == 200
-    assert len(get_approvals(status="pending")) == pending_before + 7
+    result = r.json()["result"]["results"]
+    assert sum(1 for row in result if row["approval_queued"].get("status") == "pending_approval") == 0
+    assert len(get_approvals(status="pending")) == pending_before + 4
 
 
 def test_ops_single_alert_and_deduped_actions():
@@ -476,7 +506,10 @@ def test_approval_api_decision_flow():
     r = client.post(f"/api/approvals/{mail_action['id']}/decision", json={"decision": "approve", "actor": "tester"})
     assert r.status_code == 200
     assert r.json()["decision"] == "approve"
-    assert "Email sent" in r.json()["result_text"]
+    # Mock mode has no mail provider: the outcome must say "draft only", never "Email sent".
+    assert "Draft only" in r.json()["result_text"]
+    assert "no email was sent" in r.json()["result_text"]
+    assert "Email sent" not in r.json()["result_text"]
 
     # second decision on the same row is refused, invalid decisions are refused
     assert client.post(f"/api/approvals/{mail_action['id']}/decision", json={"decision": "approve"}).status_code == 404
@@ -526,7 +559,7 @@ def test_approval_result_is_persisted_and_returned_on_refresh():
     r = client.post(f"/api/approvals/{mail_action['id']}/decision", json={"decision": "approve"})
     assert r.status_code == 200
     result_text = r.json()["result_text"]
-    assert result_text and "Email sent" in result_text
+    assert result_text and "Draft only" in result_text and "no email was sent" in result_text
 
     # The inbox reloads rows from GET /api/approvals — the outcome must be stored.
     approved = client.get("/api/approvals?status=approved").json()
@@ -642,3 +675,221 @@ def test_reupload_replaces_changed_file_and_keeps_display_name():
     assert old_hits == []
     assert len(new_hits) == 1
     assert new_hits[0]["citation"] == "management_accounts.txt#0"
+
+
+# --------------------------------------------------------------------------- #
+# Review fixes: errors are errors, IC reads documents, DD reads whole chunks,
+# Ops refreshes dashboard alerts, no outreach to portfolio / duplicates,
+# restricted CORS and optional access-code login
+# --------------------------------------------------------------------------- #
+def test_dd_refuses_without_documents():
+    from db import upsert_company, upsert_deal
+
+    cid = upsert_company("No Docs Test BV", "0333.444.555")
+    did = upsert_deal(cid, stage="screened", score=60)
+    r = client.post("/api/orchestrator/run", json={"agent_name": "dd", "deal_id": did})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["status"] == "failed_permanent"
+    assert body["trace"]["attempts"] == 1  # configuration error: no retry loop
+    assert "no documents in the data room" in body["error"]
+    assert client.get(f"/api/deals/{did}").json()["dd_findings"] == {}
+
+
+def test_model_failure_is_an_error_not_prewritten_findings(monkeypatch):
+    import agents
+    import orchestrator
+    import seed
+
+    seed.seed()
+    deal = next(d for d in client.get("/api/deals").json() if d["stage"] == "dd")
+    before = deal["dd_findings"]
+
+    def boom(**_kwargs):
+        raise RuntimeError("Model call failed on the 'eu' tier (llama3.1): connection refused")
+
+    monkeypatch.setattr(agents, "route_llm", boom)
+    monkeypatch.setattr(orchestrator.time, "sleep", lambda *_args: None)
+
+    r = client.post("/api/orchestrator/run", json={"agent_name": "dd", "deal_id": deal["id"]})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["status"] == "failed_permanent"
+    assert body["trace"]["attempts"] == 3  # retried, then surfaced as an error
+    assert "Model call failed" in body["error"] and "connection refused" in body["error"]
+    # The failed run must not write canned findings into the deal.
+    assert client.get(f"/api/deals/{deal['id']}").json()["dd_findings"] == before
+
+    # Invalid model output is also an error, never replaced by pre-written findings.
+    def bad_json(**_kwargs):
+        return {"answer": "sorry, I cannot produce JSON today", "tier": "eu", "mock_mode": True, "policy_fallback": False}
+
+    monkeypatch.setattr(agents, "route_llm", bad_json)
+    r2 = client.post("/api/orchestrator/run", json={"agent_name": "dd", "deal_id": deal["id"]})
+    body2 = r2.json()
+    assert body2["status"] == "failed_permanent"
+    assert "invalid JSON" in body2["error"]
+    assert client.get(f"/api/deals/{deal['id']}").json()["dd_findings"] == before
+
+
+def test_router_live_failure_raises_and_is_audited(monkeypatch):
+    import model_router
+
+    def refused(cfg, prompt):
+        raise ConnectionError("connection refused")
+
+    monkeypatch.setattr(model_router, "MOCK_MODE", lambda: False)
+    monkeypatch.setattr(model_router, "_call_openai_compatible", refused)
+    with pytest.raises(RuntimeError) as exc:
+        model_router.route_llm(
+            "hello", data_classification="confidential", task_complexity="moderate", agent_name="dd"
+        )
+    assert "Model call failed" in str(exc.value) and "eu" in str(exc.value)
+    logs = client.get("/api/audit-logs?limit=20").json()
+    err = next(l for l in logs if l["action"] == "llm_error")
+    assert err["model_tier"] == "eu" and err["sensitivity"] == "confidential"
+
+
+def test_ic_reads_documents_and_cites_them():
+    import seed
+
+    seed.seed()
+    deal = next(d for d in client.get("/api/deals").json() if d["stage"] == "dd")
+    body = client.post("/api/orchestrator/run", json={"agent_name": "ic", "deal_id": deal["id"]}).json()
+    assert body["status"] == "success"
+    memo = body["result"]["ic_memo"]
+    red = body["result"]["ic_redteam"]
+
+    assert memo["_citations"], "IC memo must carry data-room citations"
+    assert all("#" in c for c in memo["_citations"])
+    assert red["_citations"] == memo["_citations"]
+    assert "Data room reviewed" in memo["financials_qoe"]
+    assert any(c in memo["summary"] for c in memo["_citations"])
+    step = body["result"]["trace"]["steps"][0]
+    assert step["tool"] == "search_documents" and step["chunks_found"] >= 2
+    stored = client.get(f"/api/deals/{deal['id']}").json()
+    assert stored["ic_memo"]["_citations"] == memo["_citations"]
+    assert stored["ic_memo"]["_mock"] is True
+
+
+def test_dd_prompt_contains_complete_chunks(monkeypatch):
+    import agents
+    from db import upsert_company, upsert_deal
+
+    cid = upsert_company("Chunk Test BV", "0222.333.444")
+    did = upsert_deal(cid, stage="screened", score=60)
+    tail = "TAILMARKER-98765"
+    text = ("EBITDA bridge and working capital notes. " * 16) + tail
+    assert 600 < len(text) < 800  # one chunk, longer than the old 600-char cut
+    up = client.post(
+        "/api/documents/upload",
+        data={"deal_id": str(did), "auto_run_dd": "false", "sensitivity": "confidential"},
+        files={"file": ("qoe_note.txt", text.encode("utf-8"), "text/plain")},
+    )
+    assert up.status_code == 200 and up.json()["chunks_indexed"] == 1
+
+    captured = {}
+
+    def fake_route(**kwargs):
+        captured["prompt"] = kwargs["prompt"]
+        return {
+            "answer": json.dumps(
+                {
+                    "revenue_concentration": "n/a",
+                    "add_backs": [],
+                    "ebitda_bridge": "n/a",
+                    "working_capital_flags": "n/a",
+                    "missing_docs": [],
+                    "overall_assessment": "ok",
+                }
+            ),
+            "tier": "eu",
+            "mock_mode": True,
+            "policy_fallback": False,
+        }
+
+    monkeypatch.setattr(agents, "route_llm", fake_route)
+    r = client.post("/api/orchestrator/run", json={"agent_name": "dd", "deal_id": did})
+    assert r.json()["status"] == "success"
+    assert tail in captured["prompt"], "DD prompt must contain the full chunk text"
+
+
+def test_ops_check_updates_dashboard_alerts():
+    import db
+    import seed
+
+    seed.seed()
+    with db._lock, db._connect() as conn:
+        conn.execute("UPDATE portfolio_kpis SET alert_flag = 0")
+        conn.commit()
+    # The dashboard count is computed from the figures, never from a stale flag.
+    assert client.get("/api/dashboard").json()["stats"]["portfolio_alerts"] == 1
+
+    r = client.post("/api/orchestrator/run", json={"agent_name": "ops"}).json()
+    assert r["status"] == "success" and len(r["result"]["alerts"]) == 1
+    with db._lock, db._connect() as conn:
+        rows = conn.execute("SELECT month, alert_flag FROM portfolio_kpis ORDER BY month").fetchall()
+    assert [row["month"] for row in rows if row["alert_flag"] == 1] == ["2025-12"]
+
+    # December recovers to within 15% of budget: the next Ops check clears the
+    # alert everywhere and the dashboard count drops to zero.
+    kpi = next(k for k in db.get_portfolio_kpis() if k["month"] == "2025-12")
+    db.upsert_portfolio_kpi(
+        kpi["deal_id"], "2025-12", kpi["revenue_actual"], kpi["revenue_budget"],
+        240000, 250000, kpi["cash_eur"], alert_flag=1,
+    )
+    assert client.get("/api/dashboard").json()["stats"]["portfolio_alerts"] == 0
+    r2 = client.post("/api/orchestrator/run", json={"agent_name": "ops"}).json()
+    assert r2["result"]["alerts"] == []
+    with db._lock, db._connect() as conn:
+        assert conn.execute("SELECT COUNT(*) AS c FROM portfolio_kpis WHERE alert_flag = 1").fetchone()["c"] == 0
+
+
+def test_cors_is_restricted_to_loopback_origins():
+    evil = {"Origin": "https://evil.example", "Access-Control-Request-Method": "GET"}
+    r = client.options("/api/deals", headers=evil)
+    assert r.headers.get("access-control-allow-origin") is None
+    assert "access-control-allow-origin" not in client.get("/api/deals", headers={"Origin": "https://evil.example"}).headers
+
+    local = {"Origin": "http://localhost:5173", "Access-Control-Request-Method": "GET"}
+    r = client.options("/api/deals", headers=local)
+    assert r.headers.get("access-control-allow-origin") == "http://localhost:5173"
+
+
+def test_access_code_login_gate(monkeypatch):
+    monkeypatch.setenv("APP_PASSWORD", "BRASS-26")
+    c = TestClient(main.app)
+
+    # Without a session only health and the auth endpoints are reachable.
+    assert c.get("/api/deals").status_code == 401
+    assert c.get("/api/dashboard").status_code == 401
+    assert c.get("/health").status_code == 200
+    assert c.get("/health").json()["auth_required"] is True
+    assert c.get("/api/auth/status").json() == {"auth_required": True, "authenticated": False}
+
+    assert c.post("/api/auth/login", json={"password": "wrong"}).status_code == 401
+    r = c.post("/api/auth/login", json={"password": "BRASS-26"})
+    assert r.status_code == 200 and r.json()["ok"] is True
+    assert r.cookies.get("pe_session")
+
+    assert c.get("/api/deals").status_code == 200
+    assert c.get("/api/auth/status").json()["authenticated"] is True
+
+    c.post("/api/auth/logout")
+    assert c.get("/api/deals").status_code == 401
+
+
+def test_chat_model_failure_returns_502_not_fake_answer(monkeypatch):
+    import seed
+
+    seed.seed()
+
+    def boom(**_kwargs):
+        raise RuntimeError("Model call failed on the 'eu' tier (llama3.1): connection refused")
+
+    monkeypatch.setattr(main, "route_llm", boom)
+    r = client.post("/api/chat", json={"message": "What does the data room say about customer concentration?"})
+    assert r.status_code == 502
+    assert "Model call failed" in r.json()["detail"]
+    logs = client.get("/api/audit-logs?limit=20").json()
+    assert any(row["action"] == "chat_error" for row in logs)

@@ -169,7 +169,7 @@ export default function OpsAuditTab({ onChanged }: Props) {
       <div>
         <div className="section-head">
           <div className="section-title-row">
-            <AlertCircle size={20} color="#ca8a04" />
+            <AlertCircle size={20} />
             <div>
               <div className="section-title">Portfolio KPIs — actual vs budget</div>
               <div className="section-sub">
@@ -248,7 +248,7 @@ export default function OpsAuditTab({ onChanged }: Props) {
       <div>
         <div className="section-head">
           <div className="section-title-row">
-            <Clock size={20} color="#4f46e5" />
+            <Clock size={20} />
             <div>
               <div className="section-title">Scheduled jobs</div>
               <div className="section-sub">In-process background scheduler</div>
@@ -298,7 +298,7 @@ export default function OpsAuditTab({ onChanged }: Props) {
       <div>
         <div className="section-head">
           <div className="section-title-row">
-            <Activity size={20} color="#64748b" />
+            <Activity size={20} />
             <div>
               <div className="section-title">Recent agent runs</div>
               <div className="section-sub">
@@ -375,7 +375,7 @@ export default function OpsAuditTab({ onChanged }: Props) {
       <div>
         <div className="section-head">
           <div className="section-title-row">
-            <ShieldCheck size={20} color="#64748b" />
+            <ShieldCheck size={20} />
             <div>
               <div className="section-title">Audit log</div>
               <div className="section-sub">

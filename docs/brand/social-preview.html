@@ -5,128 +5,93 @@
 <title>PE Deal OS — social preview</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { width: 1280px; height: 640px; overflow: hidden; }
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    background: linear-gradient(135deg, #060b16 0%, #0b1428 55%, #0d1830 100%);
-    color: #f8fafc;
+  html, body { width: 1280px; height: 640px; overflow: hidden; background: #ffffff; }
+  .canvas {
+    position: relative;
+    width: 1280px;
+    height: 640px;
+    overflow: hidden;
+    background:
+      radial-gradient(720px 460px at 86% 6%, rgba(37, 74, 110, .55), transparent 68%),
+      radial-gradient(560px 420px at 4% 98%, rgba(154, 120, 54, .16), transparent 68%),
+      #0a1b2a;
+    color: #f4efe4;
+    font-family: "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
-  .frame { position: relative; width: 1280px; height: 640px; overflow: hidden; }
-  .glow { position: absolute; border-radius: 50%; filter: blur(8px); }
-  .glow-a { width: 620px; height: 620px; right: -170px; top: -240px; background: radial-gradient(circle, rgba(37, 99, 235, .48), transparent 64%); }
-  .glow-b { width: 560px; height: 560px; left: -190px; bottom: -280px; background: radial-gradient(circle, rgba(79, 70, 229, .38), transparent 65%); }
-  .grid {
-    position: absolute; inset: 0;
-    background-image:
-      linear-gradient(rgba(148, 163, 184, .07) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(148, 163, 184, .07) 1px, transparent 1px);
-    background-size: 48px 48px;
-    -webkit-mask-image: radial-gradient(ellipse at 28% 18%, rgba(0, 0, 0, .95), transparent 72%);
-    mask-image: radial-gradient(ellipse at 28% 18%, rgba(0, 0, 0, .95), transparent 72%);
-  }
-  .content { position: relative; display: flex; height: 100%; padding: 50px 0 0 62px; }
+  .frame-outer { position: absolute; inset: 26px; border: 1px solid rgba(201, 168, 104, .55); }
+  .frame-inner { position: absolute; inset: 34px; border: 1px solid rgba(244, 239, 228, .07); }
+  .dot { position: absolute; width: 6px; height: 6px; background: #c9a868; transform: rotate(45deg); }
+  .tl { top: 23px; left: 23px; } .tr { top: 23px; right: 23px; }
+  .bl { bottom: 23px; left: 23px; } .br { bottom: 23px; right: 23px; }
 
-  /* ---------- left: copy ---------- */
-  .left { width: 548px; display: flex; flex-direction: column; padding-bottom: 46px; }
-  .brand { display: flex; align-items: center; gap: 13px; }
-  .mark {
-    width: 42px; height: 42px; border-radius: 12px;
-    background: linear-gradient(135deg, #2563eb, #4f46e5);
-    display: flex; align-items: center; justify-content: center;
-    font-weight: 800; font-size: 17px; letter-spacing: .5px; color: #fff;
-    box-shadow: 0 8px 22px -6px rgba(37, 99, 235, .65);
+  .left {
+    position: absolute;
+    left: 92px; top: 0; bottom: 0;
+    width: 548px;
+    display: flex; flex-direction: column; justify-content: center;
+    padding-bottom: 6px;
   }
-  .brand-name { font-size: 20px; font-weight: 800; letter-spacing: -.3px; line-height: 1.15; }
-  .brand-sub { font-size: 12.5px; color: #8ea0b8; margin-top: 2px; }
+  .eyebrow {
+    font-size: 12.5px; font-weight: 600; letter-spacing: .42em; text-transform: uppercase;
+    color: #d4b678;
+  }
+  h1 {
+    margin-top: 26px;
+    font-family: "Baskerville", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+    font-weight: 400;
+    font-size: 88px;
+    line-height: .98;
+    letter-spacing: -1px;
+    color: #f6f1e6;
+  }
+  h1 em { font-style: italic; color: #d9c290; letter-spacing: -0.5px; }
+  .rule { width: 92px; height: 1px; background: rgba(201, 168, 104, .8); margin: 30px 0 22px; }
+  .sub {
+    font-family: "Baskerville", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+    font-size: 28px; line-height: 1.3; color: #d5d0c3;
+  }
+  .foot {
+    margin-top: 34px;
+    font-size: 10.5px; font-weight: 600; letter-spacing: .26em; text-transform: uppercase;
+    color: rgba(244, 239, 228, .48);
+    line-height: 1.9;
+  }
 
-  h1 { margin-top: 40px; font-size: 60px; line-height: 1.03; letter-spacing: -2.4px; font-weight: 800; }
-  h1 .accent {
-    background: linear-gradient(92deg, #7dd3fc 0%, #60a5fa 45%, #a5b4fc 100%);
-    -webkit-background-clip: text; background-clip: text; color: transparent;
+  .right { position: absolute; left: 692px; top: 0; bottom: 0; width: 520px; display: flex; flex-direction: column; justify-content: center; }
+  .plate {
+    border: 1px solid rgba(201, 168, 104, .62);
+    padding: 9px;
+    background: rgba(244, 239, 228, .04);
   }
-  .lead { margin-top: 20px; font-size: 17px; line-height: 1.55; color: #9fb0c7; max-width: 470px; }
-  .chips { margin-top: 24px; display: flex; gap: 9px; flex-wrap: wrap; }
-  .chip {
-    padding: 7px 13px; border-radius: 999px; font-size: 12.5px; font-weight: 600; color: #cbd5e1;
-    background: rgba(255, 255, 255, .055); border: 1px solid rgba(148, 163, 184, .26);
+  .plate img { display: block; width: 100%; height: auto; }
+  .caption {
+    margin-top: 16px;
+    text-align: center;
+    font-size: 10px; font-weight: 600; letter-spacing: .3em; text-transform: uppercase;
+    color: rgba(244, 239, 228, .42);
   }
-  .chip b { color: #fff; font-weight: 800; }
-  .url {
-    margin-top: auto; display: flex; align-items: center; gap: 9px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; color: #8296b1;
-  }
-  .url .dot { width: 7px; height: 7px; border-radius: 50%; background: #38bdf8; box-shadow: 0 0 0 3px rgba(56, 189, 248, .18); }
-
-  /* ---------- right: product shot ---------- */
-  .right { position: relative; flex: 1; }
-  .shot {
-    position: absolute; left: 30px; top: 92px; width: 612px;
-    border-radius: 16px; overflow: hidden;
-    border: 1px solid rgba(148, 163, 184, .24);
-    background: #0b1220;
-    box-shadow: 0 40px 90px -24px rgba(0, 0, 0, .75), 0 0 0 1px rgba(255, 255, 255, .04);
-  }
-  .bar { height: 30px; background: #0f172a; display: flex; align-items: center; gap: 6px; padding: 0 14px; }
-  .bar i { width: 8px; height: 8px; border-radius: 50%; display: block; opacity: .9; }
-  .bar i:nth-child(1) { background: #f87171; }
-  .bar i:nth-child(2) { background: #fbbf24; }
-  .bar i:nth-child(3) { background: #34d399; }
-  .bar .addr {
-    margin-left: 10px; padding: 3px 11px; border-radius: 6px; background: rgba(255, 255, 255, .05);
-    color: #7c8ba3; font-size: 10.5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  }
-  .shot img { display: block; width: 100%; height: 400px; object-fit: cover; object-position: top; }
-
-  .float {
-    position: absolute; display: flex; align-items: center; gap: 8px;
-    padding: 10px 14px; border-radius: 12px; font-size: 12.5px; font-weight: 600; color: #e2e8f0;
-    background: rgba(11, 18, 32, .88); border: 1px solid rgba(148, 163, 184, .28);
-    box-shadow: 0 18px 36px -12px rgba(0, 0, 0, .7);
-  }
-  .float .dot { width: 8px; height: 8px; border-radius: 50%; }
-  .f1 { top: 62px; left: 392px; }
-  .f1 .dot { background: #34d399; box-shadow: 0 0 0 3px rgba(52, 211, 153, .2); }
-  .f2 { top: 522px; left: 34px; }
-  .f2 .dot { background: #818cf8; box-shadow: 0 0 0 3px rgba(129, 140, 248, .22); }
 </style>
 </head>
 <body>
-  <div class="frame">
-    <div class="glow glow-a"></div>
-    <div class="glow glow-b"></div>
-    <div class="grid"></div>
+  <div class="canvas" id="canvas">
+    <div class="frame-outer"></div>
+    <div class="frame-inner"></div>
+    <div class="dot tl"></div><div class="dot tr"></div><div class="dot bl"></div><div class="dot br"></div>
 
-    <div class="content">
-      <div class="left">
-        <div class="brand">
-          <div class="mark">PE</div>
-          <div>
-            <div class="brand-name">PE Deal OS</div>
-            <div class="brand-sub">One system, six layers</div>
-          </div>
-        </div>
-        <h1>From first look<br />to <span class="accent">portfolio ops.</span></h1>
-        <p class="lead">
-          A private equity deal OS for Belgian SMEs — four agents, a privacy-first
-          model router and human approval on every side effect.
-        </p>
-        <div class="chips">
-          <span class="chip"><b>26</b> tests passing</span>
-          <span class="chip"><b>20</b> API endpoints</span>
-          <span class="chip"><b>3-tier</b> model router</span>
-        </div>
-        <div class="url"><span class="dot"></span>github.com/kristofgbs/pe-deal-os</div>
-      </div>
+    <div class="left">
+      <div class="eyebrow">Private Equity Operating System</div>
+      <h1>One system,<br /><em>six layers.</em></h1>
+      <div class="rule"></div>
+      <div class="sub">From first look to portfolio ops —<br />with human approval on every side effect.</div>
+      <div class="foot">Sourcing · Due diligence · IC memo &amp; red-team<br />Portfolio KPI monitoring</div>
+    </div>
 
-      <div class="right">
-        <div class="shot">
-          <div class="bar"><i></i><i></i><i></i><span class="addr">127.0.0.1:5173 — PE Deal OS</span></div>
-          <img src="../screenshots/dashboard.png" alt="" />
-        </div>
-        <div class="float f1"><span class="dot"></span>Email approved · audit logged</div>
-        <div class="float f2"><span class="dot"></span>Confidential data → EU tier</div>
+    <div class="right">
+      <div class="plate">
+        <img src="../screenshots/dashboard.png" alt="" />
       </div>
+      <div class="caption">The workspace · mock mode</div>
     </div>
   </div>
 </body>

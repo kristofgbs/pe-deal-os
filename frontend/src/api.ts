@@ -18,6 +18,7 @@ import type {
   ChatMessage,
   ChatResponse,
   HealthStatus,
+  AuthStatus,
   DocChunk,
 } from "./types";
 
@@ -28,9 +29,20 @@ async function json<T>(input: RequestInfo | URL, init?: RequestInit): Promise<T>
     headers: { "Content-Type": "application/json", ...(init?.headers || {}) },
     ...init,
   });
+  if (res.status === 401 && !String(input).includes("/api/auth/")) {
+    // Session expired or access code required: App switches to the login screen.
+    window.dispatchEvent(new Event("pe:unauthorized"));
+  }
   if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`API ${init?.method || "GET"} ${input} failed (${res.status}): ${text}`);
+    let detail = "";
+    try {
+      const body = (await res.json()) as { detail?: unknown };
+      if (typeof body?.detail === "string") detail = body.detail;
+      else if (body?.detail) detail = JSON.stringify(body.detail);
+    } catch {
+      detail = "";
+    }
+    throw new Error(detail || `Request failed (${res.status})`);
   }
   const contentType = res.headers.get("content-type") || "";
   if (contentType.includes("application/json")) {
@@ -42,6 +54,15 @@ async function json<T>(input: RequestInfo | URL, init?: RequestInit): Promise<T>
 export const api = {
   // health / config
   health: () => json<HealthStatus>("/health"),
+
+  // access code (optional single-user login)
+  authStatus: () => json<AuthStatus>(`${BASE}/auth/status`),
+  login: (password: string) =>
+    json<{ ok: boolean; auth_required: boolean }>(`${BASE}/auth/login`, {
+      method: "POST",
+      body: JSON.stringify({ password }),
+    }),
+  logout: () => json<{ ok: boolean }>(`${BASE}/auth/logout`, { method: "POST" }),
 
   // dashboard
   dashboard: () => json<{ stats: DashboardStats; pipeline: PipelineStage[] }>(

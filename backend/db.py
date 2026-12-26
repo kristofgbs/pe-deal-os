@@ -553,6 +553,34 @@ def create_approval_action(
         return cur.lastrowid
 
 
+def approval_exists(
+    deal_id: Optional[int],
+    action_type: str,
+    target: str,
+    agent_name: Optional[str] = None,
+    statuses: Tuple[str, ...] = ("pending", "approved"),
+) -> bool:
+    """True when a matching approval request already exists.
+
+    Used to prevent duplicate outreach to the same contact for the same deal,
+    independent of the idempotency key that originally created it.
+    """
+    if not statuses:
+        return False
+    placeholders = ",".join("?" for _ in statuses)
+    sql = (
+        "SELECT 1 FROM approval_actions WHERE deal_id IS ? AND action_type = ? "
+        f"AND target = ? AND status IN ({placeholders})"
+    )
+    params: List[Any] = [deal_id, action_type, target, *statuses]
+    if agent_name is not None:
+        sql += " AND agent_name = ?"
+        params.append(agent_name)
+    sql += " LIMIT 1"
+    with _lock, _connect() as conn:
+        return conn.execute(sql, tuple(params)).fetchone() is not None
+
+
 def get_approvals(status: Optional[str] = None) -> List[Dict[str, Any]]:
     import json
 
@@ -1075,8 +1103,14 @@ def dashboard_stats() -> Dict[str, Any]:
         pending = conn.execute(
             "SELECT COUNT(*) AS c FROM approval_actions WHERE status='pending'"
         ).fetchone()["c"]
+        # Computed live from the KPI figures, so the count can never go stale:
+        # it reflects both the latest Ops check and any updated actuals/budgets.
         alerts = conn.execute(
-            "SELECT COUNT(*) AS c FROM portfolio_kpis WHERE alert_flag = 1"
+            """
+            SELECT COUNT(*) AS c FROM portfolio_kpis
+            WHERE ebitda_actual IS NOT NULL AND ebitda_budget IS NOT NULL AND ebitda_budget != 0
+              AND (ebitda_actual - ebitda_budget) / ABS(ebitda_budget) < -0.15
+            """
         ).fetchone()["c"]
         agent_runs = conn.execute(
             "SELECT COUNT(*) AS c FROM agent_runs"

@@ -1,9 +1,15 @@
-"""Pytest configuration — schone DB-status voor elke test (geen cross-test vervuiling)."""
+"""Pytest configuration — clean DB state for every test (no cross-test pollution)."""
 
 import os
-import pytest
 
-import db
+# Deterministic test environment: mock mode, no access code, before any app import
+# (db.py loads the root .env without overriding variables that are already set).
+os.environ["APP_PASSWORD"] = ""
+os.environ["MOCK_MODE"] = "true"
+
+import pytest  # noqa: E402
+
+import db  # noqa: E402
 
 
 TABLES = [
@@ -21,7 +27,7 @@ TABLES = [
 
 @pytest.fixture(autouse=True)
 def clean_db():
-    """Zorg dat schema bestaat en wis alle data-rijen voor/na elke test."""
+    """Make sure the schema exists and wipe all rows before/after every test."""
     db.init_db()
     with db._lock, db._connect() as conn:
         for t in TABLES:

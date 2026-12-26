@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="8" fill="#0b1b2a"/>
+  <rect x="6.5" y="6.5" width="51" height="51" fill="none" stroke="#c9a868" stroke-width="1.5" opacity="0.85"/>
+  <text x="32" y="43" text-anchor="middle" font-family="Baskerville, 'Iowan Old Style', Georgia, 'Times New Roman', serif" font-size="30" fill="#f4efe4" letter-spacing="0.5">PE</text>
+</svg>

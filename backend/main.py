@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import io
 import json
 import os
@@ -10,9 +12,10 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import Any, AsyncIterator, Dict, List, Optional
 
-from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import Response
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 import db
 import tools
@@ -20,9 +23,24 @@ import orchestrator
 import seed
 from model_router import route_llm, FRONTIER_EU_APPROVED
 
-_MOCK_MODE = os.environ.get("MOCK_MODE", "true").lower() in ("1", "true", "yes", "on")
 DEAL_STAGES = ("sourced", "screened", "dd", "ic", "portfolio", "passed")
 MAX_CHAT_CHARS = 2000
+SESSION_COOKIE = "pe_session"
+AUTH_PUBLIC_PATHS = {
+    "/health",
+    "/api/auth/login",
+    "/api/auth/status",
+    "/api/auth/logout",
+}
+
+_FRONTEND_DIST = os.path.abspath(
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "frontend", "dist")
+)
+
+
+def _mock_mode() -> bool:
+    """Read MOCK_MODE at request time, so .env / real env is always respected."""
+    return os.environ.get("MOCK_MODE", "true").lower() in ("1", "true", "yes", "on")
 
 
 @asynccontextmanager
@@ -37,29 +55,100 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         orchestrator.stop_scheduler()
 
 
-app = FastAPI(title="PE Deal OS — One System, Six Layers", version="1.0.0", lifespan=lifespan)
+app = FastAPI(title="PE Deal OS — One System, Six Layers", version="1.1.0", lifespan=lifespan)
 
-# No cookies/credentials are used, so a wildcard origin is safe for local dev.
+
+# --------------------------------------------------------------------------- #
+# auth (optional single-user access code) + CORS
+# --------------------------------------------------------------------------- #
+def _app_password() -> str:
+    """Access code from the environment. Empty = no login (localhost demo only)."""
+    return os.environ.get("APP_PASSWORD", "")
+
+
+def _session_token(password: str) -> str:
+    return hmac.new(password.encode("utf-8"), b"pe-deal-os-session-v1", hashlib.sha256).hexdigest()
+
+
+def _is_authenticated(request: Request) -> bool:
+    password = _app_password()
+    if not password:
+        return True
+    cookie = request.cookies.get(SESSION_COOKIE) or ""
+    return hmac.compare_digest(cookie, _session_token(password))
+
+
+# When APP_PASSWORD is set, every API route (except the auth endpoints) and the
+# docs require the signed session cookie. /health stays public.
+@app.middleware("http")
+async def require_login(request: Request, call_next):
+    if _app_password():
+        path = request.url.path
+        is_protected = path.startswith("/api/") or path in ("/docs", "/redoc", "/openapi.json")
+        if is_protected and path not in AUTH_PUBLIC_PATHS and not _is_authenticated(request):
+            return JSONResponse(status_code=401, content={"detail": "Authentication required"})
+    return await call_next(request)
+
+
+# CORS is locked to loopback origins (Vite dev server on localhost / 127.0.0.1).
+# The bundled UI is served same-origin and needs no CORS at all. Any other site
+# is rejected by the browser. Extra origins can be allowed explicitly via env.
+_EXTRA_ORIGINS = [o.strip() for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_EXTRA_ORIGINS,
+    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
     allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
 )
 
 
 # --------------------------------------------------------------------------- #
-# health / config
+# health / config / auth
 # --------------------------------------------------------------------------- #
 @app.get("/health")
 def health() -> Dict[str, Any]:
     return {
         "status": "ok",
-        "mock_mode": _MOCK_MODE,
+        "mock_mode": _mock_mode(),
         "frontier_eu_approved": FRONTIER_EU_APPROVED,
+        "auth_required": bool(_app_password()),
         "time": datetime.now(timezone.utc).isoformat(),
     }
+
+
+@app.get("/api/auth/status")
+def auth_status(request: Request) -> Dict[str, Any]:
+    return {
+        "auth_required": bool(_app_password()),
+        "authenticated": _is_authenticated(request),
+    }
+
+
+@app.post("/api/auth/login")
+def auth_login(payload: Dict[str, Any], response: Response) -> Dict[str, Any]:
+    password = _app_password()
+    if not password:
+        return {"ok": True, "auth_required": False}
+    given = str(payload.get("password") or "").strip()
+    if not hmac.compare_digest(given, password):
+        raise HTTPException(status_code=401, detail="Invalid access code.")
+    response.set_cookie(
+        SESSION_COOKIE,
+        _session_token(password),
+        httponly=True,
+        samesite="lax",
+        max_age=7 * 24 * 3600,
+        path="/",
+    )
+    return {"ok": True, "auth_required": True}
+
+
+@app.post("/api/auth/logout")
+def auth_logout(response: Response) -> Dict[str, Any]:
+    response.delete_cookie(SESSION_COOKIE, path="/")
+    return {"ok": True}
 
 
 # --------------------------------------------------------------------------- #
@@ -349,9 +438,10 @@ def chat(payload: Dict[str, Any]) -> Dict[str, Any]:
             raise HTTPException(status_code=404, detail="deal not found")
 
     # Ground in the document store (all deals when no deal is selected).
+    # Full chunk text is included; chunks are 800 chars max by construction.
     chunks = db.search_documents(query=message, deal_id=deal_id, top_k=4)
     citations = [c["citation"] for c in chunks]
-    context = "\n".join(f"[{c['citation']}] {c['content'][:400]}" for c in chunks)
+    context = "\n\n".join(f"[{c['citation']}] {c['content']}" for c in chunks)
 
     # Hard privacy rule: chats that carry internal data are confidential.
     # Selecting a deal makes it confidential, and in "All deals" mode any
@@ -401,14 +491,25 @@ def chat(payload: Dict[str, Any]) -> Dict[str, Any]:
         f"QUESTION:\n{message}"
     )
     mock_hint = _compose_mock_chat_answer(message, deal, chunks, snapshot_lines, audit_lines)
-    llm = route_llm(
-        prompt=prompt,
-        data_classification=classification,
-        task_complexity="moderate",
-        agent_name="chat",
-        deal_id=deal_id,
-        mock_hint=mock_hint,
-    )
+    try:
+        llm = route_llm(
+            prompt=prompt,
+            data_classification=classification,
+            task_complexity="moderate",
+            agent_name="chat",
+            deal_id=deal_id,
+            mock_hint=mock_hint,
+        )
+    except Exception as exc:
+        # A model failure is reported as an error (502), never as a synthetic answer.
+        db.audit_log(
+            actor="chat",
+            action="chat_error",
+            deal_id=deal_id,
+            sensitivity=classification,
+            details={"message": message[:200], "error": str(exc)[:300]},
+        )
+        raise HTTPException(status_code=502, detail=f"Model call failed: {exc}")
 
     db.audit_log(
         actor="chat",
@@ -581,3 +682,36 @@ def audit_logs(
 @app.get("/api/stats")
 def stats() -> Dict[str, Any]:
     return db.dashboard_stats()
+
+
+# --------------------------------------------------------------------------- #
+# bundled frontend (frontend/dist, built by `npm run build`)
+# Served by the same process, so running the app needs one server and no CORS.
+# Declared last: API routes above always win.
+# --------------------------------------------------------------------------- #
+if os.path.isfile(os.path.join(_FRONTEND_DIST, "index.html")):
+
+    @app.api_route(
+        "/api/{rest:path}",
+        methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+        include_in_schema=False,
+    )
+    def api_not_found(rest: str) -> None:
+        # Unknown API paths stay API errors (404), never swallowed by the static UI.
+        raise HTTPException(status_code=404, detail="not found")
+
+    app.mount("/", StaticFiles(directory=_FRONTEND_DIST, html=True), name="ui")
+else:
+
+    @app.get("/", include_in_schema=False)
+    def ui_not_built() -> Response:
+        return Response(
+            "<!doctype html><meta charset='utf-8'><title>PE Deal OS</title>"
+            "<body style='font-family:Georgia,serif;background:#0a1b2a;color:#f4efe4;padding:48px;line-height:1.6'>"
+            "<h1 style='font-weight:400'>PE Deal OS</h1>"
+            "<p>The web interface has not been built yet.</p>"
+            "<p>Run <code>./start.sh</code> (macOS/Linux) or <code>start.bat</code> (Windows), "
+            "or run <code>cd frontend &amp;&amp; npm install &amp;&amp; npm run build</code> and reload.</p>"
+            "<p>API docs: <a style='color:#c9a868' href='/docs'>/docs</a></p></body>",
+            media_type="text/html",
+        )

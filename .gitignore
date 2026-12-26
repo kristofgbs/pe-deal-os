@@ -13,8 +13,9 @@ backend/data/docs/*
 
 # Node
 frontend/node_modules/
-frontend/dist/
 *.tsbuildinfo
+# frontend/dist is intentionally committed: the backend serves it, so running
+# the app needs Python only (no Node.js). Rebuild with `cd frontend && npm run build`.
 
 # Secrets, env and logs (never commit)
 .env

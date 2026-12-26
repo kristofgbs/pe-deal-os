@@ -320,7 +320,9 @@ def seed() -> None:
             "Outreach draft created by sourcing after public-data screening (score 82/100)."
         ),
         sensitivity="public",
-        idempotency_key="seed:approval:mail:flanders-hvac",
+        # Same stable key the sourcing agent uses: its outreach dedupe finds this
+        # row, so a sourcing run never queues a second email to Jan Peeters.
+        idempotency_key="outreach:0876.543.210",
     )
     db.create_approval_action(
         deal_id=portfolio_deal_ids[-1],

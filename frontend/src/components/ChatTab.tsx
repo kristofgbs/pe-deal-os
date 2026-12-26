@@ -66,7 +66,7 @@ export default function ChatTab() {
     <div className="chat-layout">
       <div className="section-head">
         <div className="section-title-row">
-          <Bot size={20} color="#2563eb" />
+          <Bot size={20} />
           <div>
             <div className="section-title">Deal assistant</div>
             <div className="section-sub">Ask about deals, documents and the audit trail</div>

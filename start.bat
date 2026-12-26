@@ -1,34 +1,53 @@
 @echo off
-:: PE Deal OS — start backend + frontend (Windows)
-setlocal enabledelayedexpansion
+:: PE Deal OS — one-command start (Windows). Needs Python 3.11+ only.
+setlocal
 cd /d "%~dp0"
 
-if not exist ".logs" mkdir ".logs"
-if not exist ".env" copy ".env.example" ".env" >nul
-
-:: --- backend ---
-cd backend
-if not exist ".venv" (
-  python -m venv .venv
+where py >nul 2>&1
+if %errorlevel%==0 (
+  set "PY=py -3"
+) else (
+  where python >nul 2>&1
+  if errorlevel 1 (
+    echo Python 3.11+ is required. Install it from https://www.python.org/downloads/ and run start.bat again.
+    pause
+    exit /b 1
+  )
+  set "PY=python"
 )
-call .venv\Scripts\activate.bat
-pip install -q -r requirements.txt
-set MOCK_MODE=true
-start "pe-os-backend" /b uvicorn main:app --host 127.0.0.1 --port 8000
-cd ..
 
-:: --- frontend ---
-cd frontend
-if not exist "node_modules" (
-  npm install
+if not exist "backend\.venv\Scripts\python.exe" (
+  echo Setting up the Python environment ^(first run only^)...
+  %PY% -m venv backend\.venv
+  if errorlevel 1 (
+    echo Could not create the Python environment.
+    pause
+    exit /b 1
+  )
 )
-start "pe-os-frontend" /b npm run dev -- --host 127.0.0.1
-cd ..
 
-echo PE Deal OS starting...
-echo   backend : http://127.0.0.1:8000
-echo   frontend: http://127.0.0.1:5173
-echo.
-echo Open http://127.0.0.1:5173 in your browser.
-echo Logs are streamed to the console windows opened above.
-echo Close those windows to stop the servers.
+set "VENV_PY=backend\.venv\Scripts\python.exe"
+
+"%VENV_PY%" -m pip install -q --disable-pip-version-check -r backend\requirements.txt
+if errorlevel 1 (
+  echo Installing dependencies failed. Check your internet connection and run start.bat again.
+  pause
+  exit /b 1
+)
+
+:: The web interface ships prebuilt in frontend\dist (served by the backend).
+if not exist "frontend\dist\index.html" (
+  where npm >nul 2>&1
+  if errorlevel 1 (
+    echo frontend\dist is missing and Node.js is not installed. Install Node.js 18+ or restore frontend\dist.
+    pause
+    exit /b 1
+  )
+  pushd frontend
+  call npm install --silent
+  call npm run build
+  popd
+)
+
+"%VENV_PY%" backend\run.py
+if errorlevel 1 pause

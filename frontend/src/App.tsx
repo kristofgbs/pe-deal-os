@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback, type ElementType } from "react";
-import { LayoutDashboard, Mail, ShieldCheck, Activity, X } from "lucide-react";
+import { LayoutDashboard, Mail, ShieldCheck, Activity, X, Lock } from "lucide-react";
 import DashboardTab from "./components/DashboardTab";
 import ChatTab from "./components/ChatTab";
 import ApprovalTab from "./components/ApprovalTab";
 import OpsAuditTab from "./components/OpsAuditTab";
+import LoginScreen from "./components/LoginScreen";
 import { api } from "./api";
 import type { Deal } from "./types";
 
@@ -17,6 +18,8 @@ const TABS: { id: TabId; label: string; icon: ElementType }[] = [
 ];
 
 export default function App() {
+  // Start locked-off until /api/auth/status answers, so no API call fires before login.
+  const [auth, setAuth] = useState({ loading: true, required: false, authed: false });
   const [tab, setTab] = useState<TabId>("dashboard");
   const [mockMode, setMockMode] = useState<boolean>(true);
   const [pendingCount, setPendingCount] = useState<number>(0);
@@ -34,16 +37,38 @@ export default function App() {
     }
   }, []);
 
+  // Who am I? (access code may or may not be enabled)
   useEffect(() => {
+    api
+      .authStatus()
+      .then((st) =>
+        setAuth({
+          loading: false,
+          required: st.auth_required,
+          authed: !st.auth_required || st.authenticated,
+        })
+      )
+      .catch(() => setAuth({ loading: false, required: false, authed: true }));
+  }, []);
+
+  // Any 401 from the API sends the app back to the access screen.
+  useEffect(() => {
+    const onUnauthorized = () => setAuth((a) => ({ ...a, authed: false }));
+    window.addEventListener("pe:unauthorized", onUnauthorized);
+    return () => window.removeEventListener("pe:unauthorized", onUnauthorized);
+  }, []);
+
+  useEffect(() => {
+    if (!auth.authed) return;
     refreshHeader();
     const iv = setInterval(refreshHeader, 15000);
     return () => clearInterval(iv);
-  }, [refreshHeader]);
+  }, [auth.authed, refreshHeader]);
 
   // keep header counters fresh when switching tabs
   useEffect(() => {
-    refreshHeader();
-  }, [tab, refreshHeader]);
+    if (auth.authed) refreshHeader();
+  }, [tab, auth.authed, refreshHeader]);
 
   // Load the full deal (documents, contacts, audit trail) before opening the drawer.
   const openDrawer = useCallback(async (deal: Deal) => {
@@ -69,6 +94,16 @@ export default function App() {
     refreshHeader();
   }, [refreshHeader]);
 
+  const lockSession = useCallback(async () => {
+    try {
+      await api.logout();
+    } catch {
+      // ignore — the session is locked client-side either way
+    }
+    setDrawerDeal(null);
+    setAuth((a) => ({ ...a, authed: false }));
+  }, []);
+
   useEffect(() => {
     if (!drawerDeal) return;
     const onKey = (e: KeyboardEvent) => {
@@ -77,6 +112,27 @@ export default function App() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [drawerDeal, closeDrawer]);
+
+  if (auth.loading) {
+    return (
+      <div className="login">
+        <div className="login-inner">
+          <div className="login-mark">PE</div>
+        </div>
+      </div>
+    );
+  }
+
+  if (auth.required && !auth.authed) {
+    return (
+      <LoginScreen
+        onSuccess={() => {
+          setAuth((a) => ({ ...a, authed: true }));
+          refreshHeader();
+        }}
+      />
+    );
+  }
 
   return (
     <div className="app">
@@ -91,7 +147,7 @@ export default function App() {
         <div className="header-right">
           <div className={`mock-badge ${mockMode ? "" : "live"}`}>
             <span className="dot"></span>
-            {mockMode ? "Mock mode · zero API keys" : "Live mode · models connected"}
+            {mockMode ? "Mock mode · zero keys" : "Live models"}
           </div>
           {pendingCount > 0 && (
             <button
@@ -101,6 +157,11 @@ export default function App() {
             >
               <span className="dot"></span>
               {pendingCount} pending approval{pendingCount === 1 ? "" : "s"}
+            </button>
+          )}
+          {auth.required && (
+            <button className="lock-btn" onClick={lockSession} title="Lock this workspace">
+              <Lock size={12} /> Lock
             </button>
           )}
         </div>
@@ -119,26 +180,34 @@ export default function App() {
                 className={`tab ${active ? "active" : ""}`}
                 onClick={() => setTab(t.id)}
               >
-                <Icon size={16} /> {t.label}
+                <Icon size={14} /> {t.label}
               </button>
             );
           })}
         </nav>
 
-        <div className="app-body">
+        <main className="app-body">
           {tab === "dashboard" && (
-            <DashboardTab key={dashVersion} openDrawer={openDrawer} onChanged={refreshHeader} />
+            <DashboardTab
+              key={dashVersion}
+              openDrawer={openDrawer}
+              onChanged={refreshHeader}
+            />
           )}
           {tab === "chat" && <ChatTab />}
           {tab === "approvals" && <ApprovalTab onChanged={refreshHeader} />}
           {tab === "ops" && <OpsAuditTab onChanged={refreshHeader} />}
-        </div>
+        </main>
       </div>
 
       {drawerDeal && (
         <>
           <div className="drawer-backdrop" onClick={closeDrawer} />
-          <aside className="drawer open" role="dialog" aria-label={`Deal detail — ${drawerDeal.company_name}`}>
+          <aside
+            className="drawer open"
+            role="dialog"
+            aria-label={`Deal detail — ${drawerDeal.company_name}`}
+          >
             <div className="drawer-header">
               <div>
                 <div className="drawer-eyebrow">Deal #{drawerDeal.id}</div>

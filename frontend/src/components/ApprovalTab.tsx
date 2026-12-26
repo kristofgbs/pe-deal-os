@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { Mail, Clock, CheckCircle2, XCircle } from "lucide-react";
+import { Mail, Clock, CheckCircle2, XCircle, FileText } from "lucide-react";
 import { api } from "../api";
 import type { ApprovalAction, ApprovalStatus } from "../types";
 import { useToast } from "./Toast";
@@ -18,10 +18,13 @@ const ACTION_LABEL: Record<string, string> = {
 };
 
 const STATUS_STYLE: Record<string, { bg: string; color: string; label: string }> = {
-  pending: { bg: "#fffbeb", color: "#b45309", label: "Pending approval" },
-  approved: { bg: "#ecfdf5", color: "#166534", label: "Approved" },
-  rejected: { bg: "#fef2f2", color: "#b91c1c", label: "Rejected" },
+  pending: { bg: "#f6edd9", color: "#855614", label: "Pending approval" },
+  approved: { bg: "#e8f0e9", color: "#1f5b3a", label: "Approved" },
+  rejected: { bg: "#f6e6e2", color: "#8c2c28", label: "Rejected" },
 };
+
+/** Mock-mode outcomes say "Draft only — … not sent"; never style them as a sent success. */
+const DRAFT_ONLY = /draft only|not sent|no email|not updated|not posted|not uploaded/i;
 
 function fmtDateTime(ts: string | null | undefined): string {
   if (!ts) return "—";
@@ -96,7 +99,7 @@ export default function ApprovalTab({ onChanged }: Props) {
     try {
       const res = await api.decideApproval(id, decision, "user");
       if (decision === "approve") {
-        showToast(res.result_text || "Approved and executed.");
+        showToast(res.result_text || "Approved.");
       } else {
         showToast("Request rejected. Nothing was executed.");
       }
@@ -125,7 +128,7 @@ export default function ApprovalTab({ onChanged }: Props) {
     <div className="approvals-layout">
       <div className="section-head">
         <div className="section-title-row">
-          <Mail size={20} color="#2563eb" />
+          <Mail size={20} />
           <div>
             <div className="section-title">Approval inbox</div>
             <div className="section-sub">
@@ -194,8 +197,15 @@ export default function ApprovalTab({ onChanged }: Props) {
               {a.reasoning && <div className="approval-reason">{a.reasoning}</div>}
               <PayloadView action={a} />
               {a.status === "approved" && a.result_text && (
-                <div className="approval-result">
-                  <CheckCircle2 size={14} /> {a.result_text}
+                <div
+                  className={`approval-result ${DRAFT_ONLY.test(a.result_text) ? "draft" : ""}`}
+                >
+                  {DRAFT_ONLY.test(a.result_text) ? (
+                    <FileText size={14} />
+                  ) : (
+                    <CheckCircle2 size={14} />
+                  )}{" "}
+                  {a.result_text}
                 </div>
               )}
               <div className="approval-actions">
@@ -207,7 +217,7 @@ export default function ApprovalTab({ onChanged }: Props) {
                       disabled={busy}
                     >
                       {busy ? <Clock size={14} /> : <CheckCircle2 size={14} />}
-                      Approve &amp; execute
+                      Approve
                     </button>
                     <button
                       className="btn reject sm"

@@ -136,36 +136,38 @@ def route_llm(
         return result
 
     # --- live mode: real OpenAI-compatible HTTP call ---------------------- #
+    # A failed call is an ERROR. Never silently replace it with synthetic
+    # findings: the caller (agent run or chat) must surface the failure.
     try:
         answer = _call_openai_compatible(cfg, prompt)
-        latency_ms = int((time.time() - start) * 1000) or 1
-        result = {
-            "tier": tier,
-            "model": cfg["model"],
-            "answer": answer,
-            "latency_ms": latency_ms,
-            "est_tokens": est_tokens,
-            "est_cost_usd": est_cost,
-            "policy_fallback": policy_fallback,
-            "mock_mode": False,
-        }
-    except Exception as exc:  # network / provider down -> degrade gracefully
-        latency_ms = int((time.time() - start) * 1000) or 1
-        answer = (
-            f"[LLM call failed: {exc}] — falling back to mock answer.\n\n"
-            f"{_mock_answer(prompt, data_classification, agent_name, mock_hint)}"
+    except Exception as exc:
+        audit_log(
+            actor=agent_name,
+            action="llm_error",
+            deal_id=deal_id,
+            sensitivity=data_classification,
+            model_tier=tier,
+            details={
+                "model": cfg["model"],
+                "error": str(exc)[:300],
+                "policy_fallback": policy_fallback,
+            },
         )
-        result = {
-            "tier": tier,
-            "model": cfg["model"],
-            "answer": answer,
-            "latency_ms": latency_ms,
-            "est_tokens": est_tokens,
-            "est_cost_usd": est_cost,
-            "policy_fallback": policy_fallback,
-            "mock_mode": True,
-        }
+        raise RuntimeError(
+            f"Model call failed on the '{tier}' tier ({cfg['model']}): {exc}"
+        ) from exc
 
+    latency_ms = int((time.time() - start) * 1000) or 1
+    result = {
+        "tier": tier,
+        "model": cfg["model"],
+        "answer": answer,
+        "latency_ms": latency_ms,
+        "est_tokens": est_tokens,
+        "est_cost_usd": est_cost,
+        "policy_fallback": policy_fallback,
+        "mock_mode": False,
+    }
     _log_call(result, prompt, data_classification, agent_name, deal_id)
     return result
 
@@ -240,20 +242,49 @@ def _mock_answer(
                 ebitda_txt = f"€{float(ebitda.group(1)):,.0f}"
             except ValueError:
                 ebitda_txt = ebitda.group(1)
+        # Ground the mock memo in the citations the agent actually retrieved.
+        cites = list(dict.fromkeys(re.findall(r"\[([^\[\]#\n]+#\d+)\]", prompt)))
+        if cites:
+            shown = ", ".join(f"[{c}]" for c in cites[:3])
+            qoe_line = (
+                f"Reported EBITDA of {ebitda_txt}; QoE findings attached. "
+                f"Data room reviewed: {len(cites)} cited passage{'s' if len(cites) != 1 else ''} ({shown})."
+            )
+            summary = (
+                f"{company} is a profitable Belgian SME with a clear buy-and-build angle, "
+                f"supported by the data room ({cites[0]})."
+            )
+        else:
+            qoe_line = (
+                f"Reported EBITDA of {ebitda_txt}; QoE findings attached. "
+                f"No data-room documents were available to cite."
+            )
+            summary = f"{company} is a profitable Belgian SME with a clear buy-and-build angle."
         return json.dumps(
             {
-                "summary": f"{company} is a profitable Belgian SME with a clear buy-and-build angle.",
+                "summary": summary,
                 "market_and_thesis": "Fragmented regional market; consolidation and professionalisation upside.",
-                "financials_qoe": f"Reported EBITDA of {ebitda_txt}; QoE findings attached in the deal file.",
+                "financials_qoe": qoe_line,
                 "valuation": "Indicative 6-8x EV/EBITDA; confirm with the management case.",
                 "risks": ["Customer concentration", "Key-person dependency"],
                 "open_questions": ["Working-capital normalisation", "Management incentive plan"],
             }
         )
     if agent_name == "ic-redteam":
+        cites = list(dict.fromkeys(re.findall(r"\[([^\[\]#\n]+#\d+)\]", prompt)))
+        if cites:
+            critique = (
+                "The memo leans optimistic: customer concentration and key-person risk need harder "
+                f"evidence beyond the cited passages ({', '.join(f'[{c}]' for c in cites[:2])})."
+            )
+        else:
+            critique = (
+                "The memo leans optimistic: customer concentration and key-person risk need harder "
+                "evidence; no data-room citations support it yet."
+            )
         return json.dumps(
             {
-                "critique": "The memo leans optimistic: customer concentration and key-person risk need harder evidence.",
+                "critique": critique,
                 "dealbreakers": [],
                 "missing_data": ["Signed top-3 customer contracts", "Audited FY accounts"],
                 "recommendation": "conditional",

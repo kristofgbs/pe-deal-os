@@ -26,6 +26,7 @@ from db import (
     get_portfolio_kpis,
     upsert_portfolio_kpi,
     update_deal_stage,
+    approval_exists,
 )
 from model_router import route_llm
 
@@ -74,6 +75,28 @@ def _require_allowed(agent_name: str, tool_name: str) -> None:
         raise PermissionError(f"agent '{agent_name}' is not allowed to use tool '{tool_name}'")
 
 
+def _parse_json_object(answer: str, what: str) -> Dict[str, Any]:
+    """Parse a model answer as a JSON object, or fail loudly.
+
+    Invalid model output must surface as an agent error (the orchestrator retries
+    and then marks the run failed). It is never replaced by canned findings.
+    """
+    text = (answer or "").strip()
+    if not text.startswith("{"):
+        start, end = text.find("{"), text.rfind("}")
+        if start != -1 and end > start:
+            text = text[start : end + 1]
+    try:
+        data = json.loads(text)
+    except Exception as exc:
+        raise RuntimeError(f"Model returned invalid JSON for {what}: {exc}") from exc
+    if not isinstance(data, dict):
+        raise RuntimeError(
+            f"Model returned {type(data).__name__} instead of a JSON object for {what}"
+        )
+    return data
+
+
 # =========================================================================== #
 # 1. Sourcing agent — public -> cheap
 # =========================================================================== #
@@ -82,6 +105,7 @@ def run_sourcing(deal_id: Optional[int] = None) -> Dict[str, Any]:
     trace: Dict[str, Any] = {"steps": []}
     results: List[Dict[str, Any]] = []
     created_count = 0
+    outreach_queued = 0
 
     targets = [
         {
@@ -193,14 +217,14 @@ def run_sourcing(deal_id: Optional[int] = None) -> Dict[str, Any]:
         )
         step["findings"]["llm_score"] = llm
 
+        score_data = _parse_json_object(llm["answer"], "sourcing score")
         try:
-            score_data = json.loads(llm["answer"])
-            score = int(score_data.get("score", 75))
-            thesis_fit = score_data.get("thesis_fit", "solid regional player")
-            stage = score_data.get("stage", "sourced")
-        except Exception:
-            score = 75
-            thesis_fit = "solid regional player"
+            score = int(score_data["score"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise RuntimeError(f"Sourcing score output has no valid 'score': {exc}") from exc
+        thesis_fit = str(score_data.get("thesis_fit") or "Solid regional player with recurring revenue.")
+        stage = str(score_data.get("stage") or "sourced")
+        if stage not in ("sourced", "screened"):
             stage = "sourced"
         score = max(0, min(100, score))
 
@@ -269,27 +293,47 @@ def run_sourcing(deal_id: Optional[int] = None) -> Dict[str, Any]:
             email=t["contact"]["email"],
         )
 
-        # queue outreach email draft in Approval Inbox (idempotent per company/deal)
-        draft = tools.draft_mail(
-            to=t["contact"]["email"],
-            subject=f"Introductory call — {t['name']}",
-            body=(
-                f"Dear {t['contact']['name']},\n\n"
-                f"We are exploring a potential investment in {t['name']} and would welcome "
-                f"a short introductory call to learn more about the business and its owners.\n\n"
-                f"Would you be open to a 20-minute call next week?\n\n"
-                f"Kind regards,\nPE Deal OS"
-            ),
-            deal_id=deal_id_new,
+        # queue outreach email draft in the Approval Inbox.
+        # Rules: never email a company already in the portfolio / passed, and
+        # never queue a second outreach to the same contact for the same deal.
+        if stage in ("portfolio", "passed"):
+            draft: Dict[str, Any] = {
+                "status": "skipped",
+                "reason": f"company is already in the {stage} stage — no investment outreach",
+            }
+        elif approval_exists(
+            deal_id_new,
+            "send_mail",
+            t["contact"]["email"],
             agent_name="sourcing",
-            sensitivity="public",
-            idempotency_key=f"outreach:{t['kbo_number']}:{deal_id_new}",
-            reasoning=(
-                f"Outreach draft created by sourcing after public-data screening "
-                f"(score {score}/100)."
-            ),
-        )
-        step["approval_queued"] = draft
+        ):
+            draft = {
+                "status": "skipped",
+                "reason": "outreach already queued for this contact",
+            }
+        else:
+            draft = tools.draft_mail(
+                to=t["contact"]["email"],
+                subject=f"Introductory call — {t['name']}",
+                body=(
+                    f"Dear {t['contact']['name']},\n\n"
+                    f"We are exploring a potential investment in {t['name']} and would welcome "
+                    f"a short introductory call to learn more about the business and its owners.\n\n"
+                    f"Would you be open to a 20-minute call next week?\n\n"
+                    f"Kind regards,\nPE Deal OS"
+                ),
+                deal_id=deal_id_new,
+                agent_name="sourcing",
+                sensitivity="public",
+                # stable per company, so a re-run or a re-created deal reuses the same draft
+                idempotency_key=f"outreach:{t['kbo_number']}",
+                reasoning=(
+                    f"Outreach draft created by sourcing after public-data screening "
+                    f"(score {score}/100)."
+                ),
+            )
+            outreach_queued += 1
+        step["outreach"] = draft
 
         trace["steps"].append(step)
         results.append(
@@ -313,6 +357,8 @@ def run_sourcing(deal_id: Optional[int] = None) -> Dict[str, Any]:
             "targets_scanned": len(targets),
             "deals_created": created_count,
             "deals_refreshed": len(results) - created_count,
+            "outreach_queued": outreach_queued,
+            "outreach_skipped": len(results) - outreach_queued,
         },
     )
     return {"agent": "sourcing", "trace": trace, "results": results}
@@ -332,14 +378,18 @@ def run_dd(deal_id: int) -> Dict[str, Any]:
     classification = AGENT_CLASSIFICATION["dd"]
     complexity = AGENT_COMPLEXITY["dd"]
 
-    # search the deal's data room
+    # Search the deal's data room. DD is grounded: without source documents it
+    # refuses to run instead of inventing findings.
     query = "revenue concentration add-backs EBITDA bridge working capital missing documents"
     chunks = search_documents(query, deal_id=deal_id, top_k=8)
+    if not chunks:
+        raise ValueError(
+            f"no documents in the data room for deal {deal_id} — upload data-room files before running DD"
+        )
 
     citations = [c["citation"] for c in chunks]
-    context = "\n\n".join(
-        f"[{c['citation']}] {c['content'][:600]}" for c in chunks
-    )
+    # Full chunk text (no truncation): the model must read every retrieved passage.
+    context = "\n\n".join(f"[{c['citation']}] {c['content']}" for c in chunks)
 
     prompt = (
         f"You are a private-equity due-diligence analyst. Build a Quality-of-Earnings (QoE) "
@@ -358,22 +408,11 @@ def run_dd(deal_id: int) -> Dict[str, Any]:
         deal_id=deal_id,
     )
 
-    try:
-        findings = json.loads(llm["answer"])
-    except Exception:
-        findings = {
-            "revenue_concentration": "Moderate concentration — top-5 customer share ~40% [see data room].",
-            "add_backs": ["One-off legal fees (€120k)", "Owner salary normalisation (€85k)"],
-            "ebitda_bridge": "Reported EBITDA adjusted upward by ~€205k after add-backs.",
-            "working_capital_flags": "Working capital requirement higher than peers; inventory build-up noted.",
-            "missing_docs": ["Customer contracts for top-3 accounts", "Detailed fixed-asset register"],
-            "overall_assessment": "QoE acceptable with standard diligence conditions.",
-        }
-        # attach citations manually
-        findings["_citations"] = citations
-
+    # Invalid model output raises (-> retry -> failed run), never canned findings.
+    findings = _parse_json_object(llm["answer"], "DD findings")
     findings["_citations"] = citations
     findings["_model_tier"] = llm["tier"]
+    findings["_mock"] = llm.get("mock_mode")
 
     # moving to DD never pulls an IC / portfolio deal backwards
     new_stage = (
@@ -426,10 +465,23 @@ def run_ic(deal_id: int) -> Dict[str, Any]:
     classification = AGENT_CLASSIFICATION["ic"]
     complexity = AGENT_COMPLEXITY["ic"]  # hard -> frontier candidate
 
-    # gather context: deal + dd findings
+    # gather context: deal + dd findings + the data room itself
     dd = deal.get("dd_findings") or {}
     company = get_company(deal["company_id"]) or {}
     contacts = get_contacts(deal["company_id"])
+
+    # The IC memo must be grounded in the data room, so read the documents here
+    # (not just the DD summary). Full chunk text, with citations.
+    doc_query = (
+        f"{deal['company_name']} {company.get('sector') or ''} revenue EBITDA customers "
+        f"contracts working capital risks add-backs receivables inventory"
+    )
+    chunks = search_documents(doc_query, deal_id=deal_id, top_k=6)
+    citations = [c["citation"] for c in chunks]
+    if chunks:
+        doc_context = "\n\n".join(f"[{c['citation']}] {c['content']}" for c in chunks)
+    else:
+        doc_context = "No data-room documents are available for this deal."
 
     prompt = (
         f"You are a senior PE investment professional. Write an Investment Committee "
@@ -438,8 +490,10 @@ def run_ic(deal_id: int) -> Dict[str, Any]:
         f"KBO: {company.get('kbo_number')}. Revenue: {company.get('revenue_eur')} EUR, "
         f"EBITDA: {company.get('ebitda_eur')} EUR.\n"
         f"DD findings: {json.dumps(dd, ensure_ascii=False)}\n\n"
+        f"DATA ROOM (read in full; cite sources inline as [file#idx]):\n{doc_context}\n\n"
         f"Return a JSON object with keys: summary, market_and_thesis, financials_qoe, "
-        f"valuation, risks, open_questions. Keep each value concise.\n"
+        f"valuation, risks, open_questions. Keep each value concise and ground the memo "
+        f"in the data-room passages above.\n"
         f"Confidential — EU model tier only."
     )
     llm_memo = route_llm(
@@ -450,25 +504,19 @@ def run_ic(deal_id: int) -> Dict[str, Any]:
         deal_id=deal_id,
     )
 
-    try:
-        memo = json.loads(llm_memo["answer"])
-    except Exception:
-        memo = {
-            "summary": "Attractive Belgian SME with stable cash flows.",
-            "market_and_thesis": "Fragmented regional market; roll-up potential.",
-            "financials_qoe": f"EBITDA {company.get('ebitda_eur')} EUR; see DD findings.",
-            "valuation": "Indicative EV/EBITDA 6–8x.",
-            "risks": ["Customer concentration", "Key-person dependency"],
-            "open_questions": ["Working capital normalisation", "Management incentive"],
-        }
+    # Invalid model output raises (-> retry -> failed run), never canned memos.
+    memo = _parse_json_object(llm_memo["answer"], "IC memo")
     memo["_model_tier"] = llm_memo["tier"]
     memo["_mock"] = llm_memo.get("mock_mode")
+    memo["_citations"] = citations
 
     # --- adversarial red-team pass ------------------------------------- #
+    cite_line = ", ".join(f"[{c}]" for c in citations) or "none"
     redteam_prompt = (
         f"You are a red-team investment critic. Attack the following IC memo for "
         f"deal {deal_id}. Be adversarial and rigorous. Return JSON with keys: "
         f"critique, dealbreakers, missing_data, recommendation ('approve'|'conditional'|'reject').\n\n"
+        f"DATA ROOM CITATIONS USED BY THE MEMO: {cite_line}\n\n"
         f"IC MEMO:\n{json.dumps(memo, ensure_ascii=False)}"
     )
     llm_red = route_llm(
@@ -478,17 +526,10 @@ def run_ic(deal_id: int) -> Dict[str, Any]:
         agent_name="ic-redteam",
         deal_id=deal_id,
     )
-    try:
-        redteam = json.loads(llm_red["answer"])
-    except Exception:
-        redteam = {
-            "critique": "Memo is optimistic; customer concentration under-weighted.",
-            "dealbreakers": [],
-            "missing_data": ["Customer contracts", "Audited accounts"],
-            "recommendation": "conditional",
-        }
+    redteam = _parse_json_object(llm_red["answer"], "red-team critique")
     redteam["_model_tier"] = llm_red["tier"]
     redteam["_mock"] = llm_red.get("mock_mode")
+    redteam["_citations"] = citations
 
     new_stage = (
         "ic" if STAGE_RANK.get(deal["stage"], 0) < STAGE_RANK["ic"] else deal["stage"]
@@ -507,6 +548,9 @@ def run_ic(deal_id: int) -> Dict[str, Any]:
 
     trace["steps"].append(
         {
+            "tool": "search_documents",
+            "chunks_found": len(chunks),
+            "citations": citations,
             "memo_tier": llm_memo["tier"],
             "memo_mock": llm_memo.get("mock_mode"),
             "redteam_tier": llm_red["tier"],
@@ -525,6 +569,8 @@ def run_ic(deal_id: int) -> Dict[str, Any]:
         details={
             "memo": memo,
             "redteam": redteam,
+            "documents_reviewed": len(chunks),
+            "citations": citations,
             "policy_fallback": llm_memo.get("policy_fallback") or llm_red.get("policy_fallback"),
         },
     )
@@ -555,12 +601,24 @@ def run_ops(deal_id: Optional[int] = None) -> Dict[str, Any]:
         ebitda_actual = kpi["ebitda_actual"]
         ebitda_budget = kpi["ebitda_budget"]
         variance_pct = None
+        alert = False
         if ebitda_actual is not None and ebitda_budget:
             variance_pct = round((ebitda_actual - ebitda_budget) / abs(ebitda_budget) * 100, 1)
             step["variance_pct"] = variance_pct
-            alert = False
-            if variance_pct < -15:
-                alert = True
+            alert = variance_pct < -15
+            # Persist the outcome of this check, so the dashboard's "Portfolio
+            # alerts" count and the KPI status column always reflect the latest run.
+            upsert_portfolio_kpi(
+                deal_id=kpi["deal_id"],
+                month=kpi["month"],
+                revenue_actual=kpi["revenue_actual"],
+                revenue_budget=kpi["revenue_budget"],
+                ebitda_actual=ebitda_actual,
+                ebitda_budget=ebitda_budget,
+                cash_eur=kpi["cash_eur"],
+                alert_flag=1 if alert else 0,
+            )
+            if alert:
                 alerts.append(
                     {
                         "deal_id": kpi["deal_id"],
@@ -572,7 +630,7 @@ def run_ops(deal_id: Optional[int] = None) -> Dict[str, Any]:
                         "severity": "high" if variance_pct < -25 else "medium",
                     }
                 )
-        step["alert"] = bool(variance_pct is not None and variance_pct < -15)
+        step["alert"] = alert
         trace["steps"].append(step)
 
     # LLM board summary (eu, confidential)

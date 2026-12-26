@@ -416,15 +416,26 @@ def execute_approved_action(row: Dict[str, Any]) -> str:
             sensitivity=row["sensitivity"],
             approved_by="user",
         )
-        suffix = " (simulated in mock mode)" if MOCK_MODE else ""
-        return f"Email sent to {payload.get('to', row['target'])}{suffix}"
+        to = payload.get("to", row["target"])
+        if MOCK_MODE:
+            return f"Draft only — no email was sent to {to} (mock mode: no mail provider connected)."
+        return f"Email sent to {to}."
     if action_type == "upload_drive":
-        suffix = " (simulated in mock mode)" if MOCK_MODE else ""
-        return f"File {payload.get('filename', row['target'])} queued for Drive upload{suffix}"
+        filename = payload.get("filename", row["target"])
+        if MOCK_MODE:
+            return f"Draft only — {filename} was not uploaded to Drive (mock mode: no Drive connected)."
+        return f"File {filename} uploaded to Drive."
     if action_type == "sync_crm_status":
-        suffix = " (simulated in mock mode)" if MOCK_MODE else ""
-        return f"CRM stage synced to {payload.get('stage', row['target'])} for deal {deal_id}{suffix}"
+        stage = payload.get("stage", row["target"])
+        if MOCK_MODE:
+            return (
+                f"Draft only — CRM was not updated for deal {deal_id} "
+                f"(mock mode: no CRM connected; intended stage: {stage})."
+            )
+        return f"CRM stage synced to {stage} for deal {deal_id}."
     if action_type == "post_accounting":
-        suffix = " (simulated in mock mode)" if MOCK_MODE else ""
-        return f"Accounting entry posted: {payload.get('account', row['target'])}{suffix}"
+        account = payload.get("account", row["target"])
+        if MOCK_MODE:
+            return f"Draft only — no accounting entry was posted for {account} (mock mode: no ledger connected)."
+        return f"Accounting entry posted: {account}."
     return f"Executed {action_type}"

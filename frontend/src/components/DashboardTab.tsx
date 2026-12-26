@@ -51,12 +51,12 @@ const STAGE_LABEL: Record<DealStage, string> = {
   passed: "Passed",
 };
 const STAGE_COLOR: Record<DealStage, string> = {
-  sourced: "#94a3b8",
-  screened: "#2563eb",
-  dd: "#ca8a04",
-  ic: "#4f46e5",
-  portfolio: "#0891b2",
-  passed: "#64748b",
+  sourced: "#9aa5b1",
+  screened: "#3e6a8a",
+  dd: "#b08d4c",
+  ic: "#1f3a55",
+  portfolio: "#2e6f6a",
+  passed: "#8a8172",
 };
 const DD_FIELDS: { key: string; label: string }[] = [
   { key: "revenue_concentration", label: "Revenue concentration" },
@@ -224,8 +224,11 @@ export default function DashboardTab({
     );
     const hasIc = icKeys.length > 0 || redKeys.length > 0;
     const citations = Array.isArray(dd._citations) ? (dd._citations as string[]) : [];
+    const icCitations = Array.isArray(ic._citations) ? (ic._citations as string[]) : [];
     const ddExtras = ddKeys.filter((k) => !DD_FIELDS.some((f) => f.key === k));
     const inputId = `file-input-${deal.id}`;
+    const ddSimulated = dd._mock === true;
+    const icSimulated = ic._mock === true;
 
     return (
       <div className="drawer-content">
@@ -433,9 +436,9 @@ export default function DashboardTab({
                 </div>
               )}
               {typeof dd._model_tier === "string" && (
-                <div className="chat-meta" style={{ marginTop: 6 }}>
-                  <span style={{ fontWeight: 700, color: "#2563eb" }}>MODEL TIER</span>{" "}
-                  {dd._model_tier} · confidential
+                <div className="chat-meta" style={{ marginTop: 8 }}>
+                  <span className="tier-chip">MODEL TIER</span>{" "}
+                  {dd._model_tier} · confidential{ddSimulated ? " · simulated (mock mode)" : ""}
                 </div>
               )}
             </div>
@@ -448,6 +451,7 @@ export default function DashboardTab({
                   IC memo{" "}
                   <span className="memo-tier">
                     {typeof ic._model_tier === "string" ? ic._model_tier : "eu"}
+                    {icSimulated ? " · sim" : ""}
                   </span>
                 </h5>
                 <div className="content">
@@ -459,12 +463,25 @@ export default function DashboardTab({
                     </div>
                   ))}
                 </div>
+                {icCitations.length > 0 && (
+                  <div className="memo-cites">
+                    <div className="field-label" style={{ marginBottom: 4 }}>
+                      Data room consulted
+                    </div>
+                    {icCitations.map((c, i) => (
+                      <span key={i} className="cite">
+                        {c}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
               <div className="memo-card red">
                 <h5>
                   Red-team critique{" "}
                   <span className="memo-tier">
                     {typeof red._model_tier === "string" ? red._model_tier : "eu"}
+                    {red._mock === true ? " · sim" : ""}
                   </span>
                 </h5>
                 <div className="content">
@@ -518,19 +535,19 @@ export default function DashboardTab({
           label="Active deals"
           value={hasLoaded ? stats.active_deals : "—"}
           trend="in pipeline"
-          icon={<BarChart3 size={20} color="#2563eb" />}
+          icon={<BarChart3 size={20} color="#0b1b2a" />}
         />
         <KpiCard
           label="Avg score"
           value={hasLoaded ? stats.avg_score : "—"}
           trend="out of 100"
-          icon={<Target size={20} color="#0891b2" />}
+          icon={<Target size={20} color="#9a7836" />}
         />
         <KpiCard
           label="Pending approvals"
           value={hasLoaded ? stats.pending_approvals : "—"}
           trend="awaiting a human"
-          icon={<Mail size={20} color="#b91c1c" />}
+          icon={<Mail size={20} color="#8c2c28" />}
         />
         <KpiCard
           label="Portfolio alerts"
@@ -542,19 +559,19 @@ export default function DashboardTab({
                 : "all on budget"
               : "checking portfolio"
           }
-          icon={<AlertCircle size={20} color="#ca8a04" />}
+          icon={<AlertCircle size={20} color="#855614" />}
         />
         <KpiCard
           label="Agent runs"
           value={hasLoaded ? stats.agent_runs : "—"}
           trend="orchestrated"
-          icon={<Clock size={20} color="#4f46e5" />}
+          icon={<Clock size={20} color="#2d5a79" />}
         />
         <KpiCard
           label="Est. model cost"
           value={hasLoaded ? `$${Number(stats.model_cost_usd ?? 0).toFixed(4)}` : "—"}
           trend={stats.llm_calls ? `${stats.llm_calls} LLM calls` : "no LLM calls yet"}
-          icon={<Coins size={20} color="#64748b" />}
+          icon={<Coins size={20} color="#6c675d" />}
         />
       </div>
 

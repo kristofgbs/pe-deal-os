@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>PE Deal OS — LinkedIn project image</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #ffffff; }
+  .canvas {
+    position: relative;
+    width: 1250px;
+    height: 1000px;
+    overflow: hidden;
+    background: #0a1b2a;
+    color: #f4efe4;
+    -webkit-font-smoothing: antialiased;
+  }
+  /* double keyline, letterhead style */
+  .frame-outer { position: absolute; inset: 34px; border: 1px solid rgba(196, 163, 98, .62); }
+  .frame-inner { position: absolute; inset: 44px; border: 1px solid rgba(244, 239, 228, .10); }
+
+  /* small corner ornaments (diamond dots) */
+  .dot { position: absolute; width: 7px; height: 7px; background: #c4a362; transform: rotate(45deg); }
+  .dot.tl { top: 30px; left: 30px; }
+  .dot.tr { top: 30px; right: 30px; }
+  .dot.bl { bottom: 30px; left: 30px; }
+  .dot.br { bottom: 30px; right: 30px; }
+
+  .lockup {
+    position: absolute; left: 0; right: 0; top: 50%;
+    transform: translateY(-52%);
+    display: flex; flex-direction: column; align-items: center; text-align: center;
+  }
+  .monogram {
+    font-family: "Baskerville", "Iowan Old Style", Georgia, serif;
+    font-weight: 400;
+    font-size: 316px;
+    line-height: .82;
+    letter-spacing: 4px;
+    color: #f4efe4;
+  }
+  .wordmark {
+    margin-top: 46px;
+    font-family: "Optima", "Avenir Next", "Helvetica Neue", sans-serif;
+    font-weight: 500;
+    font-size: 46px;
+    letter-spacing: .5em;
+    padding-left: .5em;
+    color: #c9a868;
+    text-transform: uppercase;
+  }
+  .rule { width: 104px; height: 1px; background: rgba(196, 163, 98, .75); margin: 46px 0 34px; }
+  .tagline {
+    font-family: "Baskerville", "Iowan Old Style", Georgia, serif;
+    font-style: italic;
+    font-size: 47px;
+    letter-spacing: .3px;
+    color: #d9d4c7;
+  }
+
+  .foot {
+    position: absolute; left: 0; right: 0; bottom: 82px;
+    text-align: center;
+    font-family: "Optima", "Avenir Next", "Helvetica Neue", sans-serif;
+    font-size: 17px;
+    letter-spacing: .42em;
+    padding-left: .42em;
+    color: rgba(244, 239, 228, .46);
+    text-transform: uppercase;
+  }
+</style>
+</head>
+<body>
+  <div class="canvas" id="canvas">
+    <div class="frame-outer"></div>
+    <div class="frame-inner"></div>
+    <div class="dot tl"></div><div class="dot tr"></div><div class="dot bl"></div><div class="dot br"></div>
+
+    <div class="lockup">
+      <div class="monogram">PE</div>
+      <div class="wordmark">Deal OS</div>
+      <div class="rule"></div>
+      <div class="tagline">One system, six layers.</div>
+    </div>
+
+    <div class="foot">Private Equity Operating System</div>
+  </div>
+</body>
+</html>

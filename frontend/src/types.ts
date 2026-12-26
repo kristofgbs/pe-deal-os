@@ -223,5 +223,11 @@ export interface HealthStatus {
   status: string;
   mock_mode: boolean;
   frontier_eu_approved: boolean;
+  auth_required?: boolean;
   time: string;
+}
+
+export interface AuthStatus {
+  auth_required: boolean;
+  authenticated: boolean;
 }
