@@ -23,7 +23,7 @@ import {
   History,
 } from "lucide-react";
 import { api } from "../api";
-import type { Deal, DealStage } from "../types";
+import type { Deal, DealStage, PublicBusinessStats } from "../types";
 import { useToast } from "./Toast";
 
 interface Props {
@@ -109,6 +109,7 @@ export default function DashboardTab({
   const [deals, setDeals] = useState<Deal[]>([]);
   const [stats, setStats] = useState<any>({});
   const [pipeline, setPipeline] = useState<any[]>([]);
+  const [business, setBusiness] = useState<PublicBusinessStats | null>(null);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [running, setRunning] = useState<{ [k: string]: boolean }>({});
@@ -125,6 +126,7 @@ export default function DashboardTab({
       ]);
       setStats(dBoard.stats);
       setPipeline(dBoard.pipeline);
+      setBusiness(dBoard.business ?? null);
       setDeals(dDeals);
     } catch (e) {
       showToast((e as Error).message, "error");
@@ -574,6 +576,45 @@ export default function DashboardTab({
           icon={<Coins size={20} color="#6c675d" />}
         />
       </div>
+
+      {business && (
+        <div className="section">
+          <div className="section-head">
+            <div>
+              <div className="section-title">KMO Overname-Radar</div>
+              <div className="section-sub">
+                Public storefront · paid dossiers, radar subscriptions and custom leads
+              </div>
+            </div>
+          </div>
+          <div className="kpi-grid">
+            <KpiCard
+              label="Report revenue"
+              value={`€${business.report_revenue_eur.toLocaleString("en-BE", { maximumFractionDigits: 2 })}`}
+              trend={`${business.paid_reports} paid · ${business.ready_reports} ready`}
+              icon={<FileText size={20} color="#9a7836" />}
+            />
+            <KpiCard
+              label="Reports ordered"
+              value={business.report_orders}
+              trend={`${business.paid_reports} paid`}
+              icon={<BarChart3 size={20} color="#0b1b2a" />}
+            />
+            <KpiCard
+              label="Radar MRR"
+              value={`€${business.monthly_recurring_eur.toLocaleString("en-BE", { maximumFractionDigits: 2 })}`}
+              trend={`${business.active_radar_subscriptions} active of ${business.radar_subscriptions}`}
+              icon={<Activity size={20} color="#2d5a79" />}
+            />
+            <KpiCard
+              label="Custom radar leads"
+              value={business.new_custom_inquiries}
+              trend={`${business.custom_inquiries} total`}
+              icon={<Mail size={20} color="#855614" />}
+            />
+          </div>
+        </div>
+      )}
 
       <div className="section">
         <div className="section-head">

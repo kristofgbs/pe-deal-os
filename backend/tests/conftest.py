@@ -22,6 +22,14 @@ TABLES = [
     "contacts",
     "deals",
     "companies",
+    # public KMO Overname-Radar tables
+    "public_company_cache",
+    "report_orders",
+    "radar_subscriptions",
+    "custom_radar_inquiries",
+    "preview_rate_limits",
+    "webhook_events",
+    "kbo_seed_enterprises",
 ]
 
 

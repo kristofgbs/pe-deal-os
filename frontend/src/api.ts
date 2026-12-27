@@ -13,6 +13,7 @@ import type {
   ScheduledJob,
   AuditLog,
   DashboardStats,
+  PublicBusinessStats,
   PipelineStage,
   ChatRequest,
   ChatMessage,
@@ -65,7 +66,8 @@ export const api = {
   logout: () => json<{ ok: boolean }>(`${BASE}/auth/logout`, { method: "POST" }),
 
   // dashboard
-  dashboard: () => json<{ stats: DashboardStats; pipeline: PipelineStage[] }>(
+  dashboard: () =>
+    json<{ stats: DashboardStats; pipeline: PipelineStage[]; business?: PublicBusinessStats }>(
     `${BASE}/dashboard`
   ),
 

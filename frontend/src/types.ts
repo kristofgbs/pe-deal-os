@@ -183,6 +183,19 @@ export interface DashboardStats {
   model_cost_usd: number;
 }
 
+/** Public KMO Overname-Radar activity, surfaced in the workspace dashboard. */
+export interface PublicBusinessStats {
+  report_orders: number;
+  paid_reports: number;
+  ready_reports: number;
+  report_revenue_eur: number;
+  radar_subscriptions: number;
+  active_radar_subscriptions: number;
+  monthly_recurring_eur: number;
+  custom_inquiries: number;
+  new_custom_inquiries: number;
+}
+
 export interface PipelineStage {
   stage: DealStage;
   count: number;

@@ -19,6 +19,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 import agents  # noqa: E402
+import radar  # noqa: E402
 from db import (
     start_agent_run,
     finish_agent_run,
@@ -34,6 +35,8 @@ AGENT_REGISTRY = {
     "dd": agents.run_dd,
     "ic": agents.run_ic,
     "ops": agents.run_ops,
+    # Public Overname-Radar: processes due weekly sector-radar subscriptions.
+    "weekly_sector_radar": radar.run_weekly_radar,
 }
 
 MAX_STEPS = 25
@@ -211,6 +214,8 @@ def _summarize(result: Dict[str, Any]) -> Dict[str, Any]:
         }
     if agent == "ops":
         return {"alerts": len(result.get("alerts", []))}
+    if agent == "weekly_sector_radar":
+        return {"subscriptions_processed": len(result.get("results", []))}
     return {}
 
 
@@ -250,6 +255,13 @@ def _scheduler_loop() -> None:
                     idempotency_key=f"sched:{job['id']}:{int(now)}",
                 )
                 touch_scheduled_job(job["id"])
+            # Weekly sector radar (public subscriptions): every tick checks which
+            # active subscriptions are due; the function itself is a fast no-op
+            # when nothing is due and is protected by a non-blocking lock.
+            try:
+                radar.run_due_subscriptions()
+            except Exception:
+                pass
         except Exception:
             # the scheduler must never crash the process
             pass

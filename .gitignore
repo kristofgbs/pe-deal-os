@@ -10,6 +10,8 @@ backend/pe_os.db
 backend/pe_os.db-*
 backend/data/docs/*
 !backend/data/docs/.gitkeep
+backend/data/reports/*
+!backend/data/reports/.gitkeep
 
 # Node
 frontend/node_modules/

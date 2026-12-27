@@ -46,8 +46,12 @@ def _load_env_files() -> None:
 
 _load_env_files()
 
-DB_PATH = os.path.join(os.path.dirname(__file__), "pe_os.db")
-DOCS_DIR = os.path.join(os.path.dirname(__file__), "data", "docs")
+_BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
+# Docker mounts a persistent volume and sets PE_DATA_DIR=/data (and PE_DB_PATH=/data/pe_os.db).
+DATA_DIR = os.environ.get("PE_DATA_DIR") or os.path.join(_BACKEND_DIR, "data")
+DB_PATH = os.environ.get("PE_DB_PATH") or os.path.join(_BACKEND_DIR, "pe_os.db")
+DOCS_DIR = os.path.join(DATA_DIR, "docs")
+REPORTS_DIR = os.path.join(DATA_DIR, "reports")
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 ALLOWED_EXTENSIONS = {".txt", ".csv", ".pdf", ".xlsx"}
 
@@ -192,11 +196,115 @@ CREATE TABLE IF NOT EXISTS audit_logs (
 
 CREATE INDEX IF NOT EXISTS idx_audit_logs_deal ON audit_logs(deal_id);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_ts ON audit_logs(ts);
+
+-- ========================================================================== --
+-- Public KMO Overname-Radar tables (the 9 tables above stay untouched)
+-- ========================================================================== --
+CREATE TABLE IF NOT EXISTS public_company_cache (
+    enterprise_number TEXT PRIMARY KEY,
+    provider TEXT NOT NULL,
+    raw_json TEXT NOT NULL DEFAULT '{}',
+    normalized_json TEXT NOT NULL DEFAULT '{}',
+    fetched_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS report_orders (
+    id TEXT PRIMARY KEY,
+    enterprise_number TEXT NOT NULL,
+    email TEXT NOT NULL,
+    lang TEXT NOT NULL DEFAULT 'nl' CHECK (lang IN ('nl','en')),
+    status TEXT NOT NULL DEFAULT 'pending_payment'
+        CHECK (status IN ('pending_payment','paid_generating','ready','failed','refunded')),
+    stripe_session_id TEXT UNIQUE,
+    stripe_payment_intent_id TEXT,
+    access_token TEXT NOT NULL UNIQUE,
+    amount_cents INTEGER NOT NULL DEFAULT 2900,
+    currency TEXT NOT NULL DEFAULT 'EUR',
+    company_snapshot_json TEXT NOT NULL DEFAULT '{}',
+    metrics_json TEXT NOT NULL DEFAULT '{}',
+    report_json TEXT NOT NULL DEFAULT '{}',
+    pdf_path TEXT,
+    xlsx_path TEXT,
+    error_message TEXT,
+    email_sent_at TEXT,
+    instant_delivery_waiver INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    completed_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_report_orders_status ON report_orders(status);
+CREATE INDEX IF NOT EXISTS idx_report_orders_email ON report_orders(email);
+
+CREATE TABLE IF NOT EXISTS radar_subscriptions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    email TEXT NOT NULL,
+    company_name TEXT,
+    lang TEXT NOT NULL DEFAULT 'nl' CHECK (lang IN ('nl','en')),
+    stripe_customer_id TEXT,
+    stripe_subscription_id TEXT UNIQUE,
+    status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending','active','past_due','canceled')),
+    sector_nace_codes TEXT NOT NULL DEFAULT '[]',
+    region TEXT NOT NULL DEFAULT 'all',
+    min_equity_eur REAL,
+    min_net_income_eur REAL,
+    min_years_active INTEGER,
+    sent_enterprises_json TEXT NOT NULL DEFAULT '[]',
+    last_run_at TEXT,
+    next_run_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    access_token TEXT UNIQUE,
+    last_export_path TEXT,
+    last_export_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_radar_sub_status ON radar_subscriptions(status, next_run_at);
+
+CREATE TABLE IF NOT EXISTS custom_radar_inquiries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    firm TEXT,
+    email TEXT NOT NULL,
+    criteria_text TEXT NOT NULL,
+    lang TEXT NOT NULL DEFAULT 'nl' CHECK (lang IN ('nl','en')),
+    status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','contacted','won','archived')),
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS preview_rate_limits (
+    ip_hash TEXT NOT NULL,
+    day_key TEXT NOT NULL,
+    count INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (ip_hash, day_key)
+);
+
+CREATE TABLE IF NOT EXISTS webhook_events (
+    event_id TEXT PRIMARY KEY,
+    event_type TEXT,
+    processed_at TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'processed'
+);
+
+-- Optional CSV seed list for live sector scans (see backend/scripts/import_kbo_seed.py).
+-- Kept separate from the radar tables so provider lookups always stay cheap.
+CREATE TABLE IF NOT EXISTS kbo_seed_enterprises (
+    enterprise_number TEXT PRIMARY KEY,
+    name TEXT,
+    nace_code TEXT,
+    region TEXT,
+    status TEXT DEFAULT 'active',
+    municipality TEXT,
+    source TEXT,
+    updated_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_kbo_seed_nace ON kbo_seed_enterprises(nace_code);
 """
 
 
 def init_db() -> None:
     os.makedirs(DOCS_DIR, exist_ok=True)
+    os.makedirs(REPORTS_DIR, exist_ok=True)
     with _lock, _connect() as conn:
         conn.executescript(SCHEMA)
         # lightweight migration for databases created before result_json existed
@@ -1132,4 +1240,465 @@ def dashboard_stats() -> Dict[str, Any]:
         "agent_runs": agent_runs,
         "llm_calls": len(llm_rows),
         "model_cost_usd": round(model_cost, 4),
+    }
+
+
+# =========================================================================== #
+# Public KMO Overname-Radar data access
+# =========================================================================== #
+def _utcnow_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _parse_json_cols(row: sqlite3.Row, columns: Tuple[str, ...]) -> Dict[str, Any]:
+    d = dict(row)
+    for col in columns:
+        try:
+            d[col.replace("_json", "")] = json.loads(d.get(col) or "null")
+        except Exception:
+            d[col.replace("_json", "")] = None
+    return d
+
+
+# ---- public company cache ---------------------------------------------- #
+def get_cached_company(enterprise_number: str, provider: str) -> Optional[Dict[str, Any]]:
+    with _lock, _connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM public_company_cache WHERE enterprise_number = ? AND provider = ?",
+            (enterprise_number, provider),
+        ).fetchone()
+    if not row:
+        return None
+    try:
+        if datetime.fromisoformat(row["expires_at"]) <= datetime.now(timezone.utc):
+            return None
+    except Exception:
+        return None
+    return {
+        "enterprise_number": row["enterprise_number"],
+        "provider": row["provider"],
+        "raw": json.loads(row["raw_json"] or "{}"),
+        "normalized": json.loads(row["normalized_json"] or "{}"),
+        "fetched_at": row["fetched_at"],
+        "expires_at": row["expires_at"],
+    }
+
+
+def set_cached_company(
+    enterprise_number: str,
+    provider: str,
+    raw: Dict[str, Any],
+    normalized: Dict[str, Any],
+    ttl_hours: float,
+) -> None:
+    now = datetime.now(timezone.utc)
+    expires = now + timedelta(hours=max(0.0, ttl_hours))
+    with _lock, _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO public_company_cache
+            (enterprise_number, provider, raw_json, normalized_json, fetched_at, expires_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(enterprise_number) DO UPDATE SET
+                provider = excluded.provider,
+                raw_json = excluded.raw_json,
+                normalized_json = excluded.normalized_json,
+                fetched_at = excluded.fetched_at,
+                expires_at = excluded.expires_at
+            """,
+            (
+                enterprise_number, provider,
+                json.dumps(raw, ensure_ascii=False),
+                json.dumps(normalized, ensure_ascii=False),
+                now.isoformat(), expires.isoformat(),
+            ),
+        )
+        conn.commit()
+
+
+# ---- report orders ------------------------------------------------------ #
+def create_report_order(order: Dict[str, Any]) -> Dict[str, Any]:
+    now = _utcnow_iso()
+    with _lock, _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO report_orders
+            (id, enterprise_number, email, lang, status, stripe_session_id,
+             stripe_payment_intent_id, access_token, amount_cents, currency,
+             company_snapshot_json, metrics_json, report_json, instant_delivery_waiver,
+             created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '{}', ?, ?, ?)
+            """,
+            (
+                order["id"], order["enterprise_number"], order["email"], order.get("lang", "nl"),
+                order.get("status", "pending_payment"), order.get("stripe_session_id"),
+                order.get("stripe_payment_intent_id"), order["access_token"],
+                order.get("amount_cents", 2900), order.get("currency", "EUR"),
+                json.dumps(order.get("company_snapshot") or {}, ensure_ascii=False),
+                json.dumps(order.get("metrics") or {}, ensure_ascii=False),
+                1 if order.get("instant_delivery_waiver") else 0,
+                now, now,
+            ),
+        )
+        conn.commit()
+    return get_report_order(order["id"]) or {}
+
+
+_ORDER_FIELDS = {
+    "status", "stripe_session_id", "stripe_payment_intent_id", "company_snapshot_json",
+    "metrics_json", "report_json", "pdf_path", "xlsx_path", "error_message",
+    "email_sent_at", "completed_at",
+}
+
+
+def update_report_order(order_id: str, **fields: Any) -> None:
+    updates = []
+    values: List[Any] = []
+    for key, value in fields.items():
+        if key not in _ORDER_FIELDS:
+            continue
+        updates.append(f"{key} = ?")
+        values.append(value)
+    if not updates:
+        return
+    updates.append("updated_at = ?")
+    values.append(_utcnow_iso())
+    values.append(order_id)
+    with _lock, _connect() as conn:
+        conn.execute(f"UPDATE report_orders SET {', '.join(updates)} WHERE id = ?", tuple(values))
+        conn.commit()
+
+
+def _report_order_from_row(row: Optional[sqlite3.Row]) -> Optional[Dict[str, Any]]:
+    if not row:
+        return None
+    return _parse_json_cols(row, ("company_snapshot_json", "metrics_json", "report_json"))
+
+
+def get_report_order(order_id: str) -> Optional[Dict[str, Any]]:
+    with _lock, _connect() as conn:
+        row = conn.execute("SELECT * FROM report_orders WHERE id = ?", (order_id,)).fetchone()
+    return _report_order_from_row(row)
+
+
+def get_report_order_by_token(access_token: str) -> Optional[Dict[str, Any]]:
+    with _lock, _connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM report_orders WHERE access_token = ?", (access_token,)
+        ).fetchone()
+    return _report_order_from_row(row)
+
+
+def get_report_order_by_session(session_id: str) -> Optional[Dict[str, Any]]:
+    with _lock, _connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM report_orders WHERE stripe_session_id = ?", (session_id,)
+        ).fetchone()
+    return _report_order_from_row(row)
+
+
+def list_report_orders(limit: int = 100) -> List[Dict[str, Any]]:
+    with _lock, _connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM report_orders ORDER BY created_at DESC LIMIT ?", (limit,)
+        ).fetchall()
+    return [
+        _parse_json_cols(r, ("company_snapshot_json",)) or {}
+        for r in rows
+    ]
+
+
+# ---- radar subscriptions ------------------------------------------------ #
+def create_radar_subscription(sub: Dict[str, Any]) -> int:
+    now = _utcnow_iso()
+    with _lock, _connect() as conn:
+        cur = conn.execute(
+            """
+            INSERT INTO radar_subscriptions
+            (email, company_name, lang, stripe_customer_id, stripe_subscription_id, status,
+             sector_nace_codes, region, min_equity_eur, min_net_income_eur, min_years_active,
+             sent_enterprises_json, next_run_at, access_token, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, ?)
+            """,
+            (
+                sub["email"], sub.get("company_name"), sub.get("lang", "nl"),
+                sub.get("stripe_customer_id"), sub.get("stripe_subscription_id"),
+                sub.get("status", "pending"),
+                json.dumps(sub.get("sector_nace_codes") or []),
+                sub.get("region", "all"),
+                sub.get("min_equity_eur"), sub.get("min_net_income_eur"), sub.get("min_years_active"),
+                sub.get("next_run_at"), sub["access_token"], now, now,
+            ),
+        )
+        conn.commit()
+        return int(cur.lastrowid)
+
+
+_RADAR_FIELDS = {
+    "email", "company_name", "lang", "stripe_customer_id", "stripe_subscription_id", "status",
+    "sector_nace_codes", "region", "min_equity_eur", "min_net_income_eur", "min_years_active",
+    "sent_enterprises_json", "last_run_at", "next_run_at", "last_export_path", "last_export_at",
+}
+
+
+def update_radar_subscription(sub_id: int, **fields: Any) -> None:
+    updates = []
+    values: List[Any] = []
+    for key, value in fields.items():
+        if key not in _RADAR_FIELDS:
+            continue
+        updates.append(f"{key} = ?")
+        values.append(value)
+    if not updates:
+        return
+    updates.append("updated_at = ?")
+    values.append(_utcnow_iso())
+    values.append(sub_id)
+    with _lock, _connect() as conn:
+        conn.execute(f"UPDATE radar_subscriptions SET {', '.join(updates)} WHERE id = ?", tuple(values))
+        conn.commit()
+
+
+def _radar_from_row(row: Optional[sqlite3.Row]) -> Optional[Dict[str, Any]]:
+    if not row:
+        return None
+    d = _parse_json_cols(row, ("sector_nace_codes_json", "sent_enterprises_json"))
+    # stored columns are sector_nace_codes / sent_enterprises_json
+    try:
+        d["sector_nace_codes"] = json.loads(row["sector_nace_codes"] or "[]")
+    except Exception:
+        d["sector_nace_codes"] = []
+    try:
+        d["sent_enterprises"] = json.loads(row["sent_enterprises_json"] or "[]")
+    except Exception:
+        d["sent_enterprises"] = []
+    return d
+
+
+def get_radar_subscription(sub_id: int) -> Optional[Dict[str, Any]]:
+    with _lock, _connect() as conn:
+        row = conn.execute("SELECT * FROM radar_subscriptions WHERE id = ?", (sub_id,)).fetchone()
+    return _radar_from_row(row)
+
+
+def get_radar_subscription_by_token(token: str) -> Optional[Dict[str, Any]]:
+    with _lock, _connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM radar_subscriptions WHERE access_token = ?", (token,)
+        ).fetchone()
+    return _radar_from_row(row)
+
+
+def get_radar_subscription_by_session(session_id: str) -> Optional[Dict[str, Any]]:
+    with _lock, _connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM radar_subscriptions WHERE stripe_subscription_id = ?", (session_id,)
+        ).fetchone()
+    return _radar_from_row(row)
+
+
+def get_radar_subscription_by_email(email: str) -> Optional[Dict[str, Any]]:
+    with _lock, _connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM radar_subscriptions WHERE lower(email) = lower(?) "
+            "ORDER BY id DESC LIMIT 1",
+            (email,),
+        ).fetchone()
+    return _radar_from_row(row)
+
+
+def get_radar_subscription_by_customer(customer_id: str) -> Optional[Dict[str, Any]]:
+    with _lock, _connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM radar_subscriptions WHERE stripe_customer_id = ? ORDER BY id DESC LIMIT 1",
+            (customer_id,),
+        ).fetchone()
+    return _radar_from_row(row)
+
+
+def list_due_radar_subscriptions(now_iso: Optional[str] = None) -> List[Dict[str, Any]]:
+    now_iso = now_iso or _utcnow_iso()
+    with _lock, _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT * FROM radar_subscriptions
+            WHERE status = 'active' AND (next_run_at IS NULL OR next_run_at <= ?)
+            ORDER BY id
+            """,
+            (now_iso,),
+        ).fetchall()
+    return [_radar_from_row(r) for r in rows]  # type: ignore[misc]
+
+
+def list_radar_subscriptions(limit: int = 100) -> List[Dict[str, Any]]:
+    with _lock, _connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM radar_subscriptions ORDER BY id DESC LIMIT ?", (limit,)
+        ).fetchall()
+    return [_radar_from_row(r) for r in rows]  # type: ignore[misc]
+
+
+# ---- custom radar inquiries ---------------------------------------------- #
+def create_custom_inquiry(data: Dict[str, Any]) -> int:
+    with _lock, _connect() as conn:
+        cur = conn.execute(
+            """
+            INSERT INTO custom_radar_inquiries (name, firm, email, criteria_text, lang, status, created_at)
+            VALUES (?, ?, ?, ?, ?, 'new', ?)
+            """,
+            (
+                data["name"], data.get("firm"), data["email"], data["criteria_text"],
+                data.get("lang", "nl"), _utcnow_iso(),
+            ),
+        )
+        conn.commit()
+        return int(cur.lastrowid)
+
+
+def list_custom_inquiries(limit: int = 100) -> List[Dict[str, Any]]:
+    with _lock, _connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM custom_radar_inquiries ORDER BY id DESC LIMIT ?", (limit,)
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+# ---- preview rate limits (hashed IP + day, never raw IPs) ----------------- #
+def increment_rate_limit(ip_hash: str, day_key: str, limit: int) -> Tuple[bool, int]:
+    with _lock, _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO preview_rate_limits (ip_hash, day_key, count) VALUES (?, ?, 1)
+            ON CONFLICT(ip_hash, day_key) DO UPDATE SET count = count + 1
+            """,
+            (ip_hash, day_key),
+        )
+        row = conn.execute(
+            "SELECT count FROM preview_rate_limits WHERE ip_hash = ? AND day_key = ?",
+            (ip_hash, day_key),
+        ).fetchone()
+        conn.commit()
+    count = int(row["count"]) if row else 1
+    return count <= limit, count
+
+
+# ---- Stripe webhook idempotency ------------------------------------------- #
+def claim_webhook_event(event_id: str, event_type: str) -> bool:
+    """Return True when this event should be processed now.
+
+    Processed events are never processed twice. Events that failed half-way
+    (status != processed) may be retried by Stripe and are claimed again.
+    """
+    now = _utcnow_iso()
+    with _lock, _connect() as conn:
+        row = conn.execute(
+            "SELECT status FROM webhook_events WHERE event_id = ?", (event_id,)
+        ).fetchone()
+        if row is None:
+            conn.execute(
+                "INSERT INTO webhook_events (event_id, event_type, processed_at, status) VALUES (?, ?, ?, 'processing')",
+                (event_id, event_type, now),
+            )
+            conn.commit()
+            return True
+        if row["status"] == "processed":
+            return False
+        conn.execute(
+            "UPDATE webhook_events SET status = 'processing', processed_at = ? WHERE event_id = ?",
+            (now, event_id),
+        )
+        conn.commit()
+        return True
+
+
+def finish_webhook_event(event_id: str, status: str = "processed") -> None:
+    with _lock, _connect() as conn:
+        conn.execute(
+            "UPDATE webhook_events SET status = ?, processed_at = ? WHERE event_id = ?",
+            (status, _utcnow_iso(), event_id),
+        )
+        conn.commit()
+
+
+# ---- live sector-scan seed list ------------------------------------------- #
+def upsert_kbo_seed(rows: List[Dict[str, Any]]) -> int:
+    now = _utcnow_iso()
+    count = 0
+    with _lock, _connect() as conn:
+        for r in rows:
+            conn.execute(
+                """
+                INSERT INTO kbo_seed_enterprises
+                (enterprise_number, name, nace_code, region, status, municipality, source, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(enterprise_number) DO UPDATE SET
+                    name = excluded.name, nace_code = excluded.nace_code, region = excluded.region,
+                    status = excluded.status, municipality = excluded.municipality,
+                    source = excluded.source, updated_at = excluded.updated_at
+                """,
+                (
+                    r["enterprise_number"], r.get("name"), r.get("nace_code"), r.get("region"),
+                    r.get("status") or "active", r.get("municipality"), r.get("source") or "csv", now,
+                ),
+            )
+            count += 1
+        conn.commit()
+    return count
+
+
+def search_kbo_seed(
+    nace_prefixes: List[str],
+    region: str = "all",
+    limit: int = 500,
+) -> List[Dict[str, Any]]:
+    clauses = []
+    params: List[Any] = []
+    if nace_prefixes:
+        ors = " OR ".join("nace_code LIKE ?" for _ in nace_prefixes)
+        clauses.append(f"({ors})")
+        params.extend(f"{p}%" for p in nace_prefixes)
+    if region and region != "all":
+        clauses.append("lower(region) = lower(?)")
+        params.append(region)
+    where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+    sql = f"SELECT * FROM kbo_seed_enterprises {where} LIMIT ?"
+    params.append(limit)
+    with _lock, _connect() as conn:
+        rows = conn.execute(sql, tuple(params)).fetchall()
+    return [dict(r) for r in rows]
+
+
+# ---- commercial overview for the internal workspace ---------------------- #
+def public_business_stats() -> Dict[str, Any]:
+    with _lock, _connect() as conn:
+        orders = conn.execute("SELECT COUNT(*) AS c FROM report_orders").fetchone()["c"]
+        paid = conn.execute(
+            "SELECT COUNT(*) AS c FROM report_orders WHERE status IN ('paid_generating','ready')"
+        ).fetchone()["c"]
+        ready = conn.execute("SELECT COUNT(*) AS c FROM report_orders WHERE status = 'ready'").fetchone()["c"]
+        revenue = conn.execute(
+            "SELECT COALESCE(SUM(amount_cents), 0) AS s FROM report_orders WHERE status IN ('paid_generating','ready')"
+        ).fetchone()["s"]
+        subs_total = conn.execute("SELECT COUNT(*) AS c FROM radar_subscriptions").fetchone()["c"]
+        subs_active = conn.execute(
+            "SELECT COUNT(*) AS c FROM radar_subscriptions WHERE status = 'active'"
+        ).fetchone()["c"]
+        inquiries = conn.execute("SELECT COUNT(*) AS c FROM custom_radar_inquiries").fetchone()["c"]
+        inquiries_new = conn.execute(
+            "SELECT COUNT(*) AS c FROM custom_radar_inquiries WHERE status = 'new'"
+        ).fetchone()["c"]
+    import config  # local import: db.py loads .env before other modules read config
+
+    weekly_eur = int(config.PRICING_EUR.get("radar_weekly_eur", 49))
+    monthly_recurring = int(subs_active) * weekly_eur * 100
+    return {
+        "report_orders": int(orders),
+        "paid_reports": int(paid),
+        "ready_reports": int(ready),
+        "report_revenue_eur": round(int(revenue) / 100.0, 2),
+        "radar_subscriptions": int(subs_total),
+        "active_radar_subscriptions": int(subs_active),
+        "monthly_recurring_eur": round(monthly_recurring / 100.0, 2),
+        "custom_inquiries": int(inquiries),
+        "new_custom_inquiries": int(inquiries_new),
     }

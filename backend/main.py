@@ -7,6 +7,7 @@ import hmac
 import io
 import json
 import os
+import re
 import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -14,10 +15,14 @@ from typing import Any, AsyncIterator, Dict, List, Optional
 
 from fastapi import FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse, JSONResponse
 
+import billing
+import config
 import db
+import kbo_adapter
+import mailer
+import scoring
 import tools
 import orchestrator
 import seed
@@ -55,7 +60,12 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         orchestrator.stop_scheduler()
 
 
-app = FastAPI(title="PE Deal OS — One System, Six Layers", version="1.1.0", lifespan=lifespan)
+app = FastAPI(
+    title="KMO Overname-Radar — PE Deal OS",
+    description="Public Belgian SME acquisition radar (public data only) + internal PE Deal OS workspace.",
+    version="2.0.0",
+    lifespan=lifespan,
+)
 
 
 # --------------------------------------------------------------------------- #
@@ -78,13 +88,15 @@ def _is_authenticated(request: Request) -> bool:
     return hmac.compare_digest(cookie, _session_token(password))
 
 
-# When APP_PASSWORD is set, every API route (except the auth endpoints) and the
-# docs require the signed session cookie. /health stays public.
+# When APP_PASSWORD is set, every internal API route (except /api/public/*, the
+# auth endpoints and /health) and the docs require the signed session cookie.
+# The public KMO Overname-Radar API is always reachable without a workspace login.
 @app.middleware("http")
 async def require_login(request: Request, call_next):
     if _app_password():
         path = request.url.path
-        is_protected = path.startswith("/api/") or path in ("/docs", "/redoc", "/openapi.json")
+        is_public = path.startswith("/api/public/")
+        is_protected = (path.startswith("/api/") or path in ("/docs", "/redoc", "/openapi.json")) and not is_public
         if is_protected and path not in AUTH_PUBLIC_PATHS and not _is_authenticated(request):
             return JSONResponse(status_code=401, content={"detail": "Authentication required"})
     return await call_next(request)
@@ -162,7 +174,8 @@ def dashboard() -> Dict[str, Any]:
             "SELECT stage, COUNT(*) AS c FROM deals GROUP BY stage ORDER BY stage"
         ).fetchall()
     pipeline = [{"stage": r["stage"], "count": r["c"]} for r in rows]
-    return {"stats": stats, "pipeline": pipeline}
+    # Commercial overview of the public Overname-Radar (shown in the workspace).
+    return {"stats": stats, "pipeline": pipeline, "business": db.public_business_stats()}
 
 
 # --------------------------------------------------------------------------- #
@@ -684,31 +697,450 @@ def stats() -> Dict[str, Any]:
     return db.dashboard_stats()
 
 
-# --------------------------------------------------------------------------- #
-# bundled frontend (frontend/dist, built by `npm run build`)
-# Served by the same process, so running the app needs one server and no CORS.
-# Declared last: API routes above always win.
-# --------------------------------------------------------------------------- #
-if os.path.isfile(os.path.join(_FRONTEND_DIST, "index.html")):
+# =========================================================================== #
+# PUBLIC KMO OVERNAME-RADAR API (no workspace login required)
+# =========================================================================== #
+PUBLIC_MEDIA_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+PUBLIC_MEDIA_PDF = "application/pdf"
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+_RADAR_SECTORS_MAX = 8
 
-    @app.api_route(
-        "/api/{rest:path}",
-        methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-        include_in_schema=False,
+
+def _client_ip(request: Request) -> str:
+    if config.trust_proxy_headers():
+        forwarded = request.headers.get("x-forwarded-for") or ""
+        if forwarded.strip():
+            return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def _rate_limit(request: Request, action: str) -> None:
+    """Daily per-IP limit using a salted hash (raw IPs are never stored)."""
+    day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    salt = config.env("IP_HASH_SALT", "") or "kmo-overname-radar-ip-salt-v1"
+    ip_hash = hashlib.sha256(f"{day}:{_client_ip(request)}:{salt}".encode("utf-8")).hexdigest()[:32]
+    limit = config.preview_rate_limit()
+    allowed, count = db.increment_rate_limit(ip_hash, day, limit)
+    if not allowed:
+        db.audit_log(
+            actor="rate_limit", action=f"{action}_rate_limited", sensitivity="public",
+            details={"day": day, "count": count, "limit": limit},
+        )
+        raise HTTPException(
+            status_code=429,
+            detail="Daily limit reached for this address. Please try again tomorrow. / Daglimiet bereikt; probeer het morgen opnieuw.",
+            headers={"Retry-After": "3600"},
+        )
+
+
+def _public_data_http_error(exc: Exception, context: str) -> HTTPException:
+    """Log provider failures to audit_logs and return a clear HTTP status."""
+    db.audit_log(
+        actor="public_api", action="public_data_error", sensitivity="public",
+        details={"context": context, "error_type": type(exc).__name__, "error": str(exc)[:300]},
     )
-    def api_not_found(rest: str) -> None:
-        # Unknown API paths stay API errors (404), never swallowed by the static UI.
-        raise HTTPException(status_code=404, detail="not found")
+    if isinstance(exc, kbo_adapter.KboValidationError):
+        return HTTPException(status_code=400, detail=str(exc))
+    if isinstance(exc, kbo_adapter.CompanyNotFoundError):
+        return HTTPException(status_code=404, detail=str(exc))
+    if isinstance(exc, kbo_adapter.ProviderConfigError):
+        return HTTPException(status_code=503, detail=f"Public company data is not configured: {exc}")
+    if isinstance(exc, kbo_adapter.ProviderError):
+        return HTTPException(status_code=502, detail=f"The public data provider failed: {exc}")
+    if isinstance(exc, billing.BillingConfigError):
+        return HTTPException(status_code=503, detail=str(exc))
+    if isinstance(exc, billing.BillingError):
+        return HTTPException(status_code=502, detail=str(exc))
+    return HTTPException(status_code=500, detail="Unexpected error")
 
-    app.mount("/", StaticFiles(directory=_FRONTEND_DIST, html=True), name="ui")
+
+def _opt_float(value: Any, name: str) -> Optional[float]:
+    if value in (None, ""):
+        return None
+    try:
+        num = float(value)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail=f"{name} must be a number")
+    if num < 0 or num != num or num > 1e12:
+        raise HTTPException(status_code=400, detail=f"{name} must be a non-negative number")
+    return num
+
+
+def _opt_int(value: Any, name: str) -> Optional[int]:
+    if value in (None, ""):
+        return None
+    try:
+        num = int(float(value))
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail=f"{name} must be an integer")
+    if num < 0 or num > 500:
+        raise HTTPException(status_code=400, detail=f"{name} must be between 0 and 500")
+    return num
+
+
+def _short_doc(summary: Dict[str, Any], lang: str) -> str:
+    text = (DISCLAIMER_NL if lang == "nl" else DISCLAIMER_EN)
+    return text
+
+
+DISCLAIMER_EN = (
+    "Analytical briefing derived solely from public Belgian corporate filings (KBO/BCE, NBB). "
+    "Not legal, tax, financial or investment advice. Figures are historical; verify in due diligence."
+)
+DISCLAIMER_NL = (
+    "Analytische briefing op basis van uitsluitend openbare Belgische ondernemings- en jaarrekeninggegevens "
+    "(KBO/BCE, NBB). Geen juridisch, fiscaal, financieel of beleggingsadvies. Cijfers zijn historisch; "
+    "verifieer in due diligence."
+)
+
+
+@app.get("/api/public/config")
+def public_config() -> Dict[str, Any]:
+    """Public, secret-free storefront configuration."""
+    mock_allowed = config.public_mock_allowed()
+    return {
+        "app_env": config.env("APP_ENV", "development"),
+        "mock_mode": config.mock_mode(),
+        "public_data_mode": config.public_data_mode(),
+        "mock_public_data": mock_allowed,
+        "data_provider": "mock" if mock_allowed else config.env("KBO_PROVIDER", "api_bce").strip().lower(),
+        "checkout_mode": billing.checkout_mode(),
+        "stripe_enabled": config.stripe_enabled_for_public_config(),
+        "pricing": {
+            "report_eur": config.PRICING_EUR["report_eur"],
+            "radar_weekly_eur": config.PRICING_EUR["radar_weekly_eur"],
+            "radar_custom_eur": config.PRICING_EUR["radar_custom_eur"],
+            "currency": config.CURRENCY,
+            "vat_note": config.VAT_NOTE,
+        },
+        "presets": config.SECTOR_PRESETS,
+        "regions": config.REGIONS,
+        "sample_companies": kbo_adapter.sample_companies() if mock_allowed else [],
+        "pro_kit_url": config.pro_kit_url(),
+        "legal": config.legal_info(),
+        "verdict_labels": config.VERDICT_LABELS,
+        "disclaimer": {"nl": DISCLAIMER_NL, "en": DISCLAIMER_EN},
+    }
+
+
+@app.post("/api/public/preview")
+def public_preview(payload: Dict[str, Any], request: Request, response: Response) -> Dict[str, Any]:
+    """Free instant preview: basics + latest headline figures + score band + 1 red flag.
+
+    Never returns the IC memo, red-team critique, full score breakdown, older years,
+    diligence questions or more than one red flag.
+    """
+    response.headers["Cache-Control"] = "no-store"
+    lang = "en" if str(payload.get("lang") or "").lower() == "en" else "nl"
+    try:
+        ent = kbo_adapter.normalize_enterprise_number(payload.get("enterprise_number"))
+    except kbo_adapter.KboValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    _rate_limit(request, "preview")
+
+    try:
+        company = kbo_adapter.fetch_company(ent)
+    except Exception as exc:
+        raise _public_data_http_error(exc, "preview")
+
+    metrics = scoring.compute_metrics(company)
+    latest = metrics.get("latest") or {}
+    raw_flags = scoring.generate_red_flags(company, metrics)
+    flags = scoring.localize_red_flags(raw_flags, lang)
+    score = scoring.acquisition_score(company, metrics, raw_flags)
+    visible = flags[0] if flags else None
+
+    db.audit_log(
+        actor="public_preview", action="preview_shown", sensitivity="public",
+        details={"enterprise_number": ent, "data_source": company.get("data_source"), "lang": lang},
+    )
+
+    headline = {
+        "year": latest.get("year"),
+        "turnover_eur": latest.get("turnover_eur"),
+        "net_income_eur": latest.get("net_income_eur"),
+        "equity_eur": latest.get("equity_eur"),
+        "net_margin_pct": latest.get("net_margin_pct"),
+        "employees_fte": latest.get("employees_fte"),
+        "filing_date": latest.get("filing_date"),
+        "filing_model": latest.get("filing_model"),
+    }
+    locked_sections = [
+        "remaining_red_flags",
+        "score_breakdown",
+        "financial_history",
+        "ic_one_pager",
+        "red_team_critique",
+        "diligence_checklist",
+        "excel_export",
+        "pdf_export",
+    ]
+    return {
+        "lang": lang,
+        "mock_mode": company.get("data_source") == "mock" or config.mock_mode(),
+        "data_source": company.get("data_source"),
+        "company": {
+            "enterprise_number": company.get("enterprise_number"),
+            "formatted_number": company.get("formatted_number"),
+            "name": company.get("name"),
+            "legal_form": company.get("legal_form"),
+            "status": company.get("status"),
+            "start_date": company.get("start_date"),
+            "years_active": company.get("years_active"),
+            "municipality": company.get("municipality"),
+            "region": company.get("region"),
+            "nace_codes": company.get("nace_codes"),
+            "website": company.get("website"),
+            "company_size_category": company.get("company_size_category"),
+            "fetched_at": company.get("fetched_at"),
+        },
+        "headline": headline,
+        "score": {"total": score["total"], "band": score["band"]},
+        "visible_red_flag": visible,
+        "locked_red_flag_count": max(0, len(flags) - 1),
+        "locked_sections": locked_sections,
+        "pricing": {"report_eur": config.PRICING_EUR["report_eur"], "currency": config.CURRENCY},
+        "disclaimer": DISCLAIMER_NL if lang == "nl" else DISCLAIMER_EN,
+    }
+
+
+@app.post("/api/public/checkout/report")
+def public_checkout_report(payload: Dict[str, Any]) -> Dict[str, Any]:
+    try:
+        return billing.create_report_checkout(payload or {})
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        raise _public_data_http_error(exc, "checkout_report")
+
+
+@app.post("/api/public/checkout/radar")
+def public_checkout_radar(payload: Dict[str, Any]) -> Dict[str, Any]:
+    try:
+        return billing.create_radar_checkout(payload or {})
+    except HTTPException:
+        raise
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        raise _public_data_http_error(exc, "checkout_radar")
+
+
+@app.post("/api/public/mock-pay/{order_id}")
+def public_mock_pay(order_id: str) -> Dict[str, Any]:
+    try:
+        return billing.mock_pay_report(order_id)
+    except billing.CheckoutForbiddenError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except billing.OrderStateError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except billing.BillingError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.post("/api/public/mock-pay/radar/{subscription_id}")
+def public_mock_pay_radar(subscription_id: int) -> Dict[str, Any]:
+    try:
+        return billing.mock_pay_radar(subscription_id)
+    except billing.CheckoutForbiddenError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except billing.OrderStateError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except billing.BillingError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.get("/api/public/reports/{access_token}")
+def public_get_report(access_token: str, response: Response) -> Dict[str, Any]:
+    response.headers["Cache-Control"] = "no-store"
+    if len(access_token) < 16:
+        raise HTTPException(status_code=404, detail="report not found")
+    order = db.get_report_order_by_token(access_token)
+    if not order:
+        raise HTTPException(status_code=404, detail="report not found")
+    snap = order.get("company_snapshot") or {}
+    status = order.get("status")
+    base = {
+        "status": status,
+        "lang": order.get("lang", "nl"),
+        "company_name": snap.get("name"),
+        "formatted_number": snap.get("formatted_number"),
+        "enterprise_number": order.get("enterprise_number"),
+    }
+    if status == "ready":
+        report = order.get("report") or {}
+        base.update({
+            "report": report,
+            "generated_at": report.get("generated_at") or order.get("completed_at"),
+            "mock_mode": bool(report.get("mock_mode")),
+            "data_source": report.get("data_source"),
+            "downloads": {
+                "pdf": f"/api/public/reports/{access_token}/pdf",
+                "xlsx": f"/api/public/reports/{access_token}/xlsx",
+            },
+        })
+    elif status == "failed":
+        base["message"] = (
+            "Het rapport kon niet worden opgesteld. Neem contact op met support met je ordernummer."
+            if order.get("lang") != "en" else
+            "The report could not be generated. Contact support with your order id."
+        )
+    return base
+
+
+def _download_report_file(access_token: str, kind: str) -> FileResponse:
+    if len(access_token) < 16:
+        raise HTTPException(status_code=404, detail="report not found")
+    order = db.get_report_order_by_token(access_token)
+    if not order:
+        raise HTTPException(status_code=404, detail="report not found")
+    if order.get("status") != "ready":
+        raise HTTPException(status_code=409, detail="Report is not ready yet.")
+    rel = order.get("pdf_path") if kind == "pdf" else order.get("xlsx_path")
+    path = reports_resolve(rel)
+    if not path:
+        raise HTTPException(status_code=404, detail="file not available")
+    snap = order.get("company_snapshot") or {}
+    safe_name = re.sub(r"[^A-Za-z0-9]+", "_", str(snap.get("name") or order.get("enterprise_number") or "rapport")).strip("_")[:60] or "rapport"
+    filename = f"KMO-Overname-Radar_{safe_name}.{'pdf' if kind == 'pdf' else 'xlsx'}"
+    media = PUBLIC_MEDIA_PDF if kind == "pdf" else PUBLIC_MEDIA_XLSX
+    return FileResponse(path, media_type=media, filename=filename, headers={"Cache-Control": "no-store"})
+
+
+def reports_resolve(rel_path: Optional[str]) -> Optional[str]:
+    import reports as _reports
+
+    return _reports.resolve_report_file(rel_path)
+
+
+@app.get("/api/public/reports/{access_token}/pdf")
+def public_report_pdf(access_token: str) -> FileResponse:
+    return _download_report_file(access_token, "pdf")
+
+
+@app.get("/api/public/reports/{access_token}/xlsx")
+def public_report_xlsx(access_token: str) -> FileResponse:
+    return _download_report_file(access_token, "xlsx")
+
+
+@app.get("/api/public/radar/exports/{token}")
+def public_radar_export(token: str) -> FileResponse:
+    if len(token) < 12:
+        raise HTTPException(status_code=404, detail="export not found")
+    sub = db.get_radar_subscription_by_token(token)
+    if not sub or not sub.get("last_export_path"):
+        raise HTTPException(status_code=404, detail="export not found")
+    path = reports_resolve(sub.get("last_export_path"))
+    if not path:
+        raise HTTPException(status_code=404, detail="export not found")
+    return FileResponse(
+        path, media_type=PUBLIC_MEDIA_XLSX, filename="KMO-Overname-Radar_weekly_radar.xlsx",
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@app.post("/api/public/inquiries/custom-radar")
+def public_custom_radar_inquiry(payload: Dict[str, Any], request: Request) -> Dict[str, Any]:
+    payload = payload or {}
+    lang = "en" if str(payload.get("lang") or "").lower() == "en" else "nl"
+    name = str(payload.get("name") or "").strip()
+    firm = str(payload.get("firm") or "").strip()
+    email = str(payload.get("email") or "").strip()
+    criteria = str(payload.get("criteria_text") or "").strip()
+    if len(name) < 2 or len(name) > 120:
+        raise HTTPException(status_code=400, detail="name must be between 2 and 120 characters")
+    if len(firm) > 160:
+        raise HTTPException(status_code=400, detail="firm is too long")
+    if not email or len(email) > 254 or not _EMAIL_RE.match(email):
+        raise HTTPException(status_code=400, detail="A valid email address is required.")
+    if len(criteria) < 10 or len(criteria) > 2000:
+        raise HTTPException(status_code=400, detail="criteria_text must be between 10 and 2000 characters")
+    _rate_limit(request, "custom_inquiry")
+
+    inq_id = db.create_custom_inquiry({"name": name, "firm": firm or None, "email": email, "criteria_text": criteria, "lang": lang})
+    inq = {"id": inq_id, "name": name, "firm": firm or None, "email": email, "criteria_text": criteria, "lang": lang}
+    db.audit_log(actor="public_inquiry", action="custom_radar_inquiry", sensitivity="public", details={"inquiry_id": inq_id, "lang": lang})
+    for msg in mailer.custom_inquiry_emails(inq):
+        try:
+            mailer.send_email(msg["to"], msg["subject"], msg["html"], msg["text"], kind=msg["kind"])
+        except Exception as exc:
+            db.audit_log(actor="public_inquiry", action="email_error", sensitivity="public", details={"inquiry_id": inq_id, "kind": msg["kind"], "error": str(exc)[:300]})
+    message = (
+        "Bedankt. We nemen binnen één werkdag contact op om je maatwerk-radar af te stemmen."
+        if lang == "nl" else
+        "Thank you. We will contact you within one business day to align on your custom radar."
+    )
+    return {"ok": True, "inquiry_id": inq_id, "message": message, "mock_mode": config.mock_mode()}
+
+
+@app.post("/api/public/billing-portal")
+def public_billing_portal(payload: Dict[str, Any], request: Request) -> Dict[str, Any]:
+    payload = payload or {}
+    _rate_limit(request, "billing_portal")
+    try:
+        return billing.request_billing_portal(str(payload.get("email") or ""), str(payload.get("lang") or "nl"))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.post("/api/public/webhooks/stripe")
+async def public_stripe_webhook(request: Request) -> JSONResponse:
+    """Verify the Stripe-Signature on the raw body and process the event once."""
+    raw = await request.body()
+    signature = request.headers.get("stripe-signature")
+    try:
+        event = billing.verify_and_parse_webhook(raw, signature)
+    except billing.WebhookSignatureError as exc:
+        db.audit_log(actor="webhook", action="webhook_rejected", sensitivity="public", details={"error": str(exc)[:200]})
+        raise HTTPException(status_code=400, detail=str(exc))
+    except billing.BillingConfigError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    try:
+        result = billing.handle_stripe_event(event)
+    except Exception as exc:
+        db.audit_log(actor="webhook", action="webhook_error", sensitivity="public", details={"event_id": event.get("id"), "error": str(exc)[:300]})
+        raise HTTPException(status_code=500, detail="Webhook processing failed; Stripe will retry.")
+    return JSONResponse(result, status_code=200)
+
+
+# =========================================================================== #
+# SPA SERVING + API 404 (bundled frontend/dist, built by `npm run build`)
+# Order matters: API routes above always win; public pages /, /report/*,
+# /radar, /legal/*, /workspace all receive index.html.
+# =========================================================================== #
+@app.api_route(
+    "/api/{rest:path}",
+    methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+    include_in_schema=False,
+)
+def api_not_found(rest: str) -> None:
+    raise HTTPException(status_code=404, detail="not found")
+
+
+if os.path.isfile(os.path.join(_FRONTEND_DIST, "index.html")):
+    _DIST_REAL = os.path.realpath(_FRONTEND_DIST)
+    _INDEX_FILE = os.path.join(_DIST_REAL, "index.html")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def spa_fallback(full_path: str) -> FileResponse:
+        if full_path:
+            candidate = os.path.realpath(os.path.join(_DIST_REAL, full_path))
+            if candidate.startswith(_DIST_REAL + os.sep) and os.path.isfile(candidate):
+                return FileResponse(candidate)
+        # Client-side routes (/report/:token, /legal/terms, /workspace, ...) → app shell
+        return FileResponse(_INDEX_FILE, media_type="text/html", headers={"Cache-Control": "no-cache"})
 else:
 
     @app.get("/", include_in_schema=False)
     def ui_not_built() -> Response:
         return Response(
-            "<!doctype html><meta charset='utf-8'><title>PE Deal OS</title>"
+            "<!doctype html><meta charset='utf-8'><title>KMO Overname-Radar</title>"
             "<body style='font-family:Georgia,serif;background:#0a1b2a;color:#f4efe4;padding:48px;line-height:1.6'>"
-            "<h1 style='font-weight:400'>PE Deal OS</h1>"
+            "<h1 style='font-weight:400'>KMO Overname-Radar</h1>"
             "<p>The web interface has not been built yet.</p>"
             "<p>Run <code>./start.sh</code> (macOS/Linux) or <code>start.bat</code> (Windows), "
             "or run <code>cd frontend &amp;&amp; npm install &amp;&amp; npm run build</code> and reload.</p>"
