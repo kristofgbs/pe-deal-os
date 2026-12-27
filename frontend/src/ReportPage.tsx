@@ -492,16 +492,9 @@ export default function ReportPage({ token, lang, setLang }: Props) {
             </div>
           </div>
           <div className={`rep-score band-${report.score.band}`}>
-            <div
-              className="score-dial score-dial-lg"
-              style={{
-                background: `conic-gradient(var(--dial-color, var(--brass)) ${Math.max(0, Math.min(100, report.score.total))}%, rgba(255,255,255,0.14) 0)`,
-              }}
-            >
-              <div className="score-dial-inner score-dial-inner-dark">
-                <span className="score-num serif">{report.score.total}</span>
-                <span className="score-of">/ 100</span>
-              </div>
+            <div className="score-block score-block-lg">
+              <span className="score-num serif">{report.score.total}</span>
+              <span className="score-of">/ 100</span>
             </div>
             <span className="rep-score-caption">{c.score}</span>
             <strong className="rep-score-band serif">{bandLabel}</strong>

@@ -1,4 +1,3 @@
-import type { CSSProperties } from "react";
 import {
   AlertTriangle,
   ArrowRight,
@@ -45,9 +44,6 @@ export default function PreviewPanel({ data, lang, t, onUnlock, onReset }: Props
   const h = data.headline;
   const band = data.score.band;
   const bandLabel = BAND_LABELS[lang][band] || band;
-  const dialStyle = {
-    background: `conic-gradient(var(--dial-color, var(--brass)) ${Math.max(0, Math.min(100, data.score.total))}%, var(--line) 0)`,
-  } as CSSProperties;
 
   const regionLabel = c.region ? REGION_LABELS[lang][c.region] || c.region : "";
   const metaParts = [c.formatted_number, c.legal_form, c.municipality, regionLabel].filter(Boolean);
@@ -76,11 +72,9 @@ export default function PreviewPanel({ data, lang, t, onUnlock, onReset }: Props
               </div>
             </div>
             <div className="preview-score">
-              <div className="score-dial" style={dialStyle}>
-                <div className="score-dial-inner">
-                  <span className="score-num serif">{data.score.total}</span>
-                  <span className="score-of">/ 100</span>
-                </div>
+              <div className="score-block">
+                <span className="score-num serif">{data.score.total}</span>
+                <span className="score-of">/ 100</span>
               </div>
               <div className="score-caption">
                 <span className="score-caption-label">{t("preview.score")}</span>

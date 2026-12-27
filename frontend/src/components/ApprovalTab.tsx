@@ -18,9 +18,9 @@ const ACTION_LABEL: Record<string, string> = {
 };
 
 const STATUS_STYLE: Record<string, { bg: string; color: string; label: string }> = {
-  pending: { bg: "#f6edd9", color: "#855614", label: "Pending approval" },
-  approved: { bg: "#e8f0e9", color: "#1f5b3a", label: "Approved" },
-  rejected: { bg: "#f6e6e2", color: "#8c2c28", label: "Rejected" },
+  pending: { bg: "#f3ecdd", color: "#7a571a", label: "Pending approval" },
+  approved: { bg: "#e7efea", color: "#23533f", label: "Approved" },
+  rejected: { bg: "#f4e9e7", color: "#8a1c24", label: "Rejected" },
 };
 
 /** Mock-mode outcomes say "Draft only — … not sent"; never style them as a sent success. */

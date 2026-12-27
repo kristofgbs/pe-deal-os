@@ -190,18 +190,18 @@ L = {
     },
 }
 
-INK = "0B1B2A"
-INK_LIGHT = "1C3A52"
-BRASS = "9A7836"
-BRASS_LIGHT = "C9A868"
-PAPER = "F3EFE6"
-CARD2 = "FAF6EE"
-LINE = "DDD5C3"
-MUTED = "6C675D"
-RED = "8C2C28"
-RED_BG = "FBF3EF"
-GREEN = "1F5B3A"
-AMBER = "855614"
+INK = "0E0F10"
+INK_LIGHT = "2D3033"
+BRASS = "8A1C24"
+BRASS_LIGHT = "8A1C24"
+PAPER = "F2F0EA"
+CARD2 = "F4F2EC"
+LINE = "D8D4CA"
+MUTED = "64625C"
+RED = "8A1C24"
+RED_BG = "F4E9E7"
+GREEN = "23533F"
+AMBER = "7A571A"
 
 
 # --------------------------------------------------------------------------- #
@@ -269,7 +269,7 @@ def _xl_style_header(ws, row: int, ncols: int, fill: str = INK) -> None:
     border = Border(bottom=Side(style="medium", color=BRASS_LIGHT))
     for c in range(1, ncols + 1):
         cell = ws.cell(row=row, column=c)
-        cell.font = Font(name="Georgia", bold=True, color="FFFFFF", size=9)
+        cell.font = Font(name="Arial", bold=True, color="FFFFFF", size=9)
         cell.fill = fill_obj
         cell.alignment = Alignment(vertical="center", horizontal="left", wrap_text=True)
         cell.border = border
@@ -279,9 +279,9 @@ def _xl_style_header(ws, row: int, ncols: int, fill: str = INK) -> None:
 def _xl_title(ws, title: str, subtitle: str = "", ncols: int = 8) -> int:
     from openpyxl.styles import Font
 
-    ws.cell(row=1, column=1, value=title).font = Font(name="Georgia", bold=True, size=16, color=INK)
+    ws.cell(row=1, column=1, value=title).font = Font(name="Arial", bold=True, size=16, color=INK)
     if subtitle:
-        ws.cell(row=2, column=1, value=subtitle).font = Font(name="Calibri", size=9, color=MUTED, italic=True)
+        ws.cell(row=2, column=1, value=subtitle).font = Font(name="Arial", size=9, color=MUTED, italic=True)
     return 4
 
 
@@ -295,7 +295,7 @@ def _xl_widths(ws, widths: List[int]) -> None:
 def _xl_section(ws, row: int, label: str, ncols: int = 8) -> int:
     from openpyxl.styles import Font
 
-    ws.cell(row=row, column=1, value=label).font = Font(name="Georgia", bold=True, size=11, color=INK)
+    ws.cell(row=row, column=1, value=label).font = Font(name="Arial", bold=True, size=11, color=INK)
     row += 1
     return row
 
@@ -382,19 +382,19 @@ def build_xlsx_report(payload: Dict[str, Any]) -> bytes:
         (T["sources"][0] if isinstance(T["sources"], list) else T["sources"], f"{company.get('data_source')} · {_fmt_date(company.get('fetched_at'))}"),
     ]
     for label, value in identity:
-        ws.cell(row=r, column=1, value=label).font = Font(name="Calibri", bold=True, size=9, color=MUTED)
+        ws.cell(row=r, column=1, value=label).font = Font(name="Arial", bold=True, size=9, color=MUTED)
         c = ws.cell(row=r, column=2, value=value)
-        c.font = Font(name="Calibri", size=10, color=INK)
+        c.font = Font(name="Arial", size=10, color=INK)
         r += 1
 
     r += 1
     r = _xl_section(ws, r, T["score"], 8)
-    ws.cell(row=r, column=1, value=T["score"]).font = Font(name="Georgia", bold=True, size=12, color=INK)
+    ws.cell(row=r, column=1, value=T["score"]).font = Font(name="Arial", bold=True, size=12, color=INK)
     sc = ws.cell(row=r, column=2, value=f"{score.get('total')}/100 · {_band_label(score.get('band', ''), lang)}")
-    sc.font = Font(name="Georgia", bold=True, size=14, color=BRASS)
+    sc.font = Font(name="Arial", bold=True, size=14, color=BRASS)
     r += 1
-    ws.cell(row=r, column=1, value=T["verdict"]).font = Font(name="Calibri", bold=True, size=9, color=MUTED)
-    ws.cell(row=r, column=2, value=payload.get("verdict_label") or "N/A").font = Font(name="Calibri", bold=True, size=10, color=INK)
+    ws.cell(row=r, column=1, value=T["verdict"]).font = Font(name="Arial", bold=True, size=9, color=MUTED)
+    ws.cell(row=r, column=2, value=payload.get("verdict_label") or "N/A").font = Font(name="Arial", bold=True, size=10, color=INK)
     r += 2
 
     # breakdown table
@@ -405,18 +405,18 @@ def build_xlsx_report(payload: Dict[str, Any]) -> bytes:
     _xl_style_header(ws, r, 7)
     r += 1
     for block in score.get("breakdown") or []:
-        ws.cell(row=r, column=1, value=block["label"]).font = Font(name="Calibri", bold=True, size=10, color=INK)
-        ws.cell(row=r, column=2, value=block["points"]).font = Font(name="Calibri", bold=True, size=10, color=INK)
-        ws.cell(row=r, column=3, value=block["max"]).font = Font(name="Calibri", size=9, color=MUTED)
+        ws.cell(row=r, column=1, value=block["label"]).font = Font(name="Arial", bold=True, size=10, color=INK)
+        ws.cell(row=r, column=2, value=block["points"]).font = Font(name="Arial", bold=True, size=10, color=INK)
+        ws.cell(row=r, column=3, value=block["max"]).font = Font(name="Arial", size=9, color=MUTED)
         for c in range(1, 8):
             ws.cell(row=r, column=c).fill = PatternFill("solid", fgColor=CARD2)
         r += 1
         for it in block.get("items") or []:
-            ws.cell(row=r, column=4, value=it["label"]).font = Font(name="Calibri", size=9, color=INK)
-            ws.cell(row=r, column=5, value=it["points"]).font = Font(name="Calibri", size=9, color=INK)
-            ws.cell(row=r, column=6, value=it["max"]).font = Font(name="Calibri", size=9, color=MUTED)
+            ws.cell(row=r, column=4, value=it["label"]).font = Font(name="Arial", size=9, color=INK)
+            ws.cell(row=r, column=5, value=it["points"]).font = Font(name="Arial", size=9, color=INK)
+            ws.cell(row=r, column=6, value=it["max"]).font = Font(name="Arial", size=9, color=MUTED)
             note = ws.cell(row=r, column=7, value=it["note"])
-            note.font = Font(name="Calibri", size=9, color=MUTED)
+            note.font = Font(name="Arial", size=9, color=MUTED)
             note.alignment = Alignment(wrap_text=False, vertical="top")
             r += 1
     r += 1
@@ -424,7 +424,7 @@ def build_xlsx_report(payload: Dict[str, Any]) -> bytes:
     ws.merge_cells(start_row=r, start_column=1, end_row=r + 3, end_column=7)
     cell = ws.cell(row=r, column=1, value=llm.get("executive_summary") or "")
     cell.alignment = Alignment(wrap_text=True, vertical="top")
-    cell.font = Font(name="Calibri", size=10, color=INK)
+    cell.font = Font(name="Arial", size=10, color=INK)
     ws.row_dimensions[r].height = 60
     _xl_widths(ws, [30, 12, 8, 26, 9, 8, 70, 4])
     ws.sheet_view.showGridLines = False
@@ -449,10 +449,10 @@ def build_xlsx_report(payload: Dict[str, Any]) -> bytes:
             cell = ws2.cell(row=r, column=ci)
             if v is None:
                 cell.value = T["na"]
-                cell.font = Font(name="Calibri", size=9, color=MUTED, italic=True)
+                cell.font = Font(name="Arial", size=9, color=MUTED, italic=True)
             else:
                 cell.value = v
-                cell.font = Font(name="Calibri", size=9, color=INK)
+                cell.font = Font(name="Arial", size=9, color=INK)
                 if kind == "eur":
                     cell.number_format = eur_fmt
                 elif kind == "pct":
@@ -470,7 +470,7 @@ def build_xlsx_report(payload: Dict[str, Any]) -> bytes:
         if lang == "nl" else
         "EBITDA proxy = operating profit + depreciation (or reported EBITDA when available). "
         "Net debt (proxy) = short + long-term debt - cash. N/A = not filed or not disclosed (abbreviated/micro schema)."
-    )).font = Font(name="Calibri", size=8, italic=True, color=MUTED)
+    )).font = Font(name="Arial", size=8, italic=True, color=MUTED)
     _xl_widths(ws2, [8, 11] + [14] * len(FIN_ROWS) + [11, 8])
     ws2.freeze_panes = "C5"
     ws2.sheet_view.showGridLines = False
@@ -479,7 +479,7 @@ def build_xlsx_report(payload: Dict[str, Any]) -> bytes:
     ws3 = wb.create_sheet("Red Flags & DD")
     r = _xl_title(ws3, f"{T['red_flags']} & {T['dd']} — {company.get('name')}", payload.get("verdict_label") or "", 5)
     if not flags:
-        ws3.cell(row=r, column=1, value=T["no_flags"]).font = Font(name="Calibri", italic=True, size=10, color=MUTED)
+        ws3.cell(row=r, column=1, value=T["no_flags"]).font = Font(name="Arial", italic=True, size=10, color=MUTED)
         r += 2
     else:
         for i, h in enumerate([T["severity"], T["title"], T["evidence"], T["year"]], start=1):
@@ -489,22 +489,22 @@ def build_xlsx_report(payload: Dict[str, Any]) -> bytes:
         sev_fill = {"high": "F6E6E2", "medium": "F6EDD9", "low": "EEF0F2"}
         for f in flags:
             c1 = ws3.cell(row=r, column=1, value=SEVERITY_LABEL[lang].get(f["severity"], f["severity"]).upper())
-            c1.font = Font(name="Calibri", bold=True, size=9, color={"high": RED, "medium": AMBER, "low": MUTED}.get(f["severity"], MUTED))
+            c1.font = Font(name="Arial", bold=True, size=9, color={"high": RED, "medium": AMBER, "low": MUTED}.get(f["severity"], MUTED))
             c1.fill = PatternFill("solid", fgColor=sev_fill.get(f["severity"], CARD2))
             c2 = ws3.cell(row=r, column=2, value=f.get("title"))
-            c2.font = Font(name="Calibri", bold=True, size=9, color=INK)
+            c2.font = Font(name="Arial", bold=True, size=9, color=INK)
             c3 = ws3.cell(row=r, column=3, value=f.get("evidence"))
-            c3.font = Font(name="Calibri", size=9, color=INK)
+            c3.font = Font(name="Arial", size=9, color=INK)
             c3.alignment = Alignment(wrap_text=True, vertical="top")
-            ws3.cell(row=r, column=4, value=f.get("year") or T["na"]).font = Font(name="Calibri", size=9, color=MUTED)
+            ws3.cell(row=r, column=4, value=f.get("year") or T["na"]).font = Font(name="Arial", size=9, color=MUTED)
             ws3.row_dimensions[r].height = 36
             r += 1
         r += 1
     r = _xl_section(ws3, r, T["dd"], 5)
     for i, q in enumerate(questions, start=1):
-        ws3.cell(row=r, column=1, value=i).font = Font(name="Calibri", bold=True, size=9, color=BRASS)
+        ws3.cell(row=r, column=1, value=i).font = Font(name="Arial", bold=True, size=9, color=BRASS)
         c = ws3.cell(row=r, column=2, value=q)
-        c.font = Font(name="Calibri", size=10, color=INK)
+        c.font = Font(name="Arial", size=10, color=INK)
         c.alignment = Alignment(wrap_text=True, vertical="top")
         ws3.merge_cells(start_row=r, start_column=2, end_row=r, end_column=4)
         ws3.row_dimensions[r].height = 30
@@ -518,7 +518,7 @@ def build_xlsx_report(payload: Dict[str, Any]) -> bytes:
     r = _xl_section(ws4, r, T["roles"], 5)
     roles = company.get("management_roles") or []
     if not roles:
-        ws4.cell(row=r, column=1, value=T["no_roles"]).font = Font(name="Calibri", italic=True, size=9, color=MUTED)
+        ws4.cell(row=r, column=1, value=T["no_roles"]).font = Font(name="Arial", italic=True, size=9, color=MUTED)
         r += 2
     else:
         for i, h in enumerate([T["role"], T["name"], T["start"], T["end"]], start=1):
@@ -526,31 +526,31 @@ def build_xlsx_report(payload: Dict[str, Any]) -> bytes:
         _xl_style_header(ws4, r, 4)
         r += 1
         for role in roles:
-            ws4.cell(row=r, column=1, value=role.get("role") or T["na"]).font = Font(name="Calibri", size=9, color=INK)
-            ws4.cell(row=r, column=2, value=role.get("name") or T["na"]).font = Font(name="Calibri", size=9, color=INK)
-            ws4.cell(row=r, column=3, value=_fmt_date(role.get("start_date"))).font = Font(name="Calibri", size=9, color=MUTED)
-            ws4.cell(row=r, column=4, value=_fmt_date(role.get("end_date")) if role.get("end_date") else "—").font = Font(name="Calibri", size=9, color=MUTED)
+            ws4.cell(row=r, column=1, value=role.get("role") or T["na"]).font = Font(name="Arial", size=9, color=INK)
+            ws4.cell(row=r, column=2, value=role.get("name") or T["na"]).font = Font(name="Arial", size=9, color=INK)
+            ws4.cell(row=r, column=3, value=_fmt_date(role.get("start_date"))).font = Font(name="Arial", size=9, color=MUTED)
+            ws4.cell(row=r, column=4, value=_fmt_date(role.get("end_date")) if role.get("end_date") else "—").font = Font(name="Arial", size=9, color=MUTED)
             r += 1
         r += 1
     r = _xl_section(ws4, r, T["events"], 5)
     events = company.get("recent_gazette_events") or []
     if not events:
-        ws4.cell(row=r, column=1, value=T["no_events"]).font = Font(name="Calibri", italic=True, size=9, color=MUTED)
+        ws4.cell(row=r, column=1, value=T["no_events"]).font = Font(name="Arial", italic=True, size=9, color=MUTED)
     else:
         for i, h in enumerate([T["date"], T["type"], T["summary"]], start=1):
             ws4.cell(row=r, column=i, value=h)
         _xl_style_header(ws4, r, 3)
         r += 1
         for ev in events:
-            ws4.cell(row=r, column=1, value=_fmt_date(ev.get("date"))).font = Font(name="Calibri", size=9, color=MUTED)
-            ws4.cell(row=r, column=2, value=ev.get("type") or T["na"]).font = Font(name="Calibri", size=9, color=INK)
+            ws4.cell(row=r, column=1, value=_fmt_date(ev.get("date"))).font = Font(name="Arial", size=9, color=MUTED)
+            ws4.cell(row=r, column=2, value=ev.get("type") or T["na"]).font = Font(name="Arial", size=9, color=INK)
             c = ws4.cell(row=r, column=3, value=ev.get("summary") or "")
-            c.font = Font(name="Calibri", size=9, color=INK)
+            c.font = Font(name="Arial", size=9, color=INK)
             c.alignment = Alignment(wrap_text=True, vertical="top")
             ws4.row_dimensions[r].height = 28
             r += 1
     r += 1
-    ws4.cell(row=r, column=1, value=("Publieke bestuursmandaten en KBO-publicaties; geen privégegevens." if lang == "nl" else "Public corporate mandates and KBO publications; no personal contact data.")).font = Font(name="Calibri", size=8, italic=True, color=MUTED)
+    ws4.cell(row=r, column=1, value=("Publieke bestuursmandaten en KBO-publicaties; geen privégegevens." if lang == "nl" else "Public corporate mandates and KBO publications; no personal contact data.")).font = Font(name="Arial", size=8, italic=True, color=MUTED)
     _xl_widths(ws4, [30, 24, 16, 60])
     ws4.sheet_view.showGridLines = False
 
@@ -559,7 +559,7 @@ def build_xlsx_report(payload: Dict[str, Any]) -> bytes:
     r = _xl_title(ws5, f"{T['redteam']} — {company.get('name')}", payload.get("verdict_label") or "", 6)
     crit = ws5.cell(row=r, column=1, value=llm.get("red_team_critique") or "")
     crit.alignment = Alignment(wrap_text=True, vertical="top")
-    crit.font = Font(name="Calibri", size=10, color=INK)
+    crit.font = Font(name="Arial", size=10, color=INK)
     ws5.merge_cells(start_row=r, start_column=1, end_row=r + 4, end_column=6)
     ws5.row_dimensions[r].height = 18 * 5
     r += 6
@@ -567,16 +567,16 @@ def build_xlsx_report(payload: Dict[str, Any]) -> bytes:
     for i, point in enumerate(llm.get("valuation_discussion_points") or [], start=1):
         c = ws5.cell(row=r, column=1, value=f"{i}. {point}")
         c.alignment = Alignment(wrap_text=True, vertical="top")
-        c.font = Font(name="Calibri", size=10, color=INK)
+        c.font = Font(name="Arial", size=10, color=INK)
         ws5.merge_cells(start_row=r, start_column=1, end_row=r, end_column=6)
         ws5.row_dimensions[r].height = 28
         r += 1
     r += 1
-    ws5.cell(row=r, column=1, value="Order " + str(payload.get("order_id")) + " · " + _fmt_date(payload.get("generated_at"))).font = Font(name="Calibri", size=8, color=MUTED)
+    ws5.cell(row=r, column=1, value="Order " + str(payload.get("order_id")) + " · " + _fmt_date(payload.get("generated_at"))).font = Font(name="Arial", size=8, color=MUTED)
     r += 1
     disc = ws5.cell(row=r, column=1, value=payload.get("disclaimer") or "")
     disc.alignment = Alignment(wrap_text=True, vertical="top")
-    disc.font = Font(name="Calibri", size=8, italic=True, color=MUTED)
+    disc.font = Font(name="Arial", size=8, italic=True, color=MUTED)
     ws5.merge_cells(start_row=r, start_column=1, end_row=r + 3, end_column=6)
     _xl_widths(ws5, [28, 22, 22, 22, 22, 22])
     ws5.sheet_view.showGridLines = False
@@ -650,8 +650,8 @@ def _build_pdf_reportlab(payload: Dict[str, Any]) -> bytes:
     base = getSampleStyleSheet()
     body = ParagraphStyle("body", parent=base["BodyText"], fontName="Helvetica", fontSize=8.8, leading=12.4, textColor=ink, alignment=TA_LEFT, spaceAfter=4)
     small = ParagraphStyle("small", parent=body, fontSize=7.2, leading=9.6, textColor=muted)
-    h1 = ParagraphStyle("h1", parent=body, fontName="Times-Bold", fontSize=22, leading=25, textColor=ink, spaceAfter=2)
-    h2 = ParagraphStyle("h2", parent=body, fontName="Times-Bold", fontSize=12.5, leading=15, textColor=ink, spaceBefore=10, spaceAfter=5)
+    h1 = ParagraphStyle("h1", parent=body, fontName="Helvetica-Bold", fontSize=22, leading=25, textColor=ink, spaceAfter=2)
+    h2 = ParagraphStyle("h2", parent=body, fontName="Helvetica-Bold", fontSize=12.5, leading=15, textColor=ink, spaceBefore=10, spaceAfter=5)
     eyebrow = ParagraphStyle("eyebrow", parent=body, fontName="Helvetica-Bold", fontSize=7.2, leading=9, textColor=brass, spaceAfter=3)
     bullet = ParagraphStyle("bullet", parent=body, leftIndent=10, bulletIndent=1, spaceAfter=2.5)
     cell = ParagraphStyle("cell", parent=body, fontSize=7.8, leading=10, spaceAfter=0)
@@ -669,10 +669,10 @@ def _build_pdf_reportlab(payload: Dict[str, Any]) -> bytes:
         canvas.setFillColor(brass_light)
         canvas.rect(0, h - 54, w, 2, stroke=0, fill=1)
         canvas.setFillColor(colors.white)
-        canvas.setFont("Times-Bold", 13)
+        canvas.setFont("Helvetica-Bold", 13)
         canvas.drawString(16 * mm, h - 33, "KMO Overname-Radar")
         canvas.setFont("Helvetica", 7)
-        canvas.setFillColor(colors.HexColor("#D9D4C7"))
+        canvas.setFillColor(colors.HexColor("#B8B2A5"))
         canvas.drawRightString(w - 16 * mm, h - 31, f"{T['eyebrow']}  ·  {esc(company.get('formatted_number') or '')}")
         # footer
         canvas.setStrokeColor(line)
@@ -710,15 +710,15 @@ def _build_pdf_reportlab(payload: Dict[str, Any]) -> bytes:
     # score banner
     band_txt = _band_label(score.get("band", ""), lang)
     score_left = Paragraph(
-        f'<font name="Times-Bold" size="30" color="#F4EFE4">{score.get("total")}</font>'
-        f'<font name="Helvetica" size="9" color="#C9A868"> /100</font><br/>'
-        f'<font name="Helvetica-Bold" size="7" color="#C9A868">{esc(T["score"]).upper()}</font>',
+        f'<font name="Helvetica-Bold" size="30" color="#F6F4EF">{score.get("total")}</font>'
+        f'<font name="Helvetica" size="9" color="#B8B2A5"> /100</font><br/>'
+        f'<font name="Helvetica-Bold" size="7" color="#B8B2A5">{esc(T["score"]).upper()}</font>',
         ParagraphStyle("sl", parent=body, leading=30, alignment=1),
     )
     score_right = Paragraph(
-        f'<font name="Times-Bold" size="14" color="#0B1B2A">{esc(payload.get("verdict_label") or "")}</font><br/>'
-        f'<font name="Helvetica" size="8" color="#6C675D">{esc(band_txt)} · {esc(T["mock_note"]) if payload.get("mock_mode") else esc(company.get("data_source") or "")}</font><br/>'
-        f'<font name="Helvetica" size="7" color="#6C675D">{esc(T["generated"])} {esc(_fmt_date(payload.get("generated_at")))} · Order {esc(payload.get("order_id"))}</font>',
+        f'<font name="Helvetica-Bold" size="14" color="#0E0F10">{esc(payload.get("verdict_label") or "")}</font><br/>'
+        f'<font name="Helvetica" size="8" color="#64625C">{esc(band_txt)} · {esc(T["mock_note"]) if payload.get("mock_mode") else esc(company.get("data_source") or "")}</font><br/>'
+        f'<font name="Helvetica" size="7" color="#64625C">{esc(T["generated"])} {esc(_fmt_date(payload.get("generated_at")))} · Order {esc(payload.get("order_id"))}</font>',
         ParagraphStyle("sr", parent=body, leading=16),
     )
     banner = Table([[score_left, score_right]], colWidths=[content_width * 0.2, content_width * 0.8])
@@ -743,7 +743,9 @@ def _build_pdf_reportlab(payload: Dict[str, Any]) -> bytes:
     story.append(Paragraph(T["financials"], h2))
     year_headers = [T["year"]] + [str(y.get("year")) for y in yearly]
     if yearly:
-        rows = [[Paragraph(T["year"], cell_b)] + [Paragraph(f"<b>{y.get('year')}</b>", cell_r) for y in yearly]]
+        th_cell = ParagraphStyle("thc", parent=cell, fontName="Helvetica-Bold", textColor=colors.white)
+        th_cell_r = ParagraphStyle("thcr", parent=cell_r, fontName="Helvetica-Bold", textColor=colors.white)
+        rows = [[Paragraph(T["year"], th_cell)] + [Paragraph(f"<b>{y.get('year')}</b>", th_cell_r) for y in yearly]]
         spec = [
             ("turnover", "turnover_eur", eur), ("gross_margin", "gross_margin_eur", eur),
             ("ebitda_proxy", "ebitda_proxy_eur", eur), ("net_income", "net_income_eur", eur),
@@ -779,7 +781,7 @@ def _build_pdf_reportlab(payload: Dict[str, Any]) -> bytes:
         ]
         for ri in range(1, n):
             if ri % 2 == 0:
-                style.append(("BACKGROUND", (0, ri), (-1, ri), colors.HexColor("#FBF8F1")))
+                style.append(("BACKGROUND", (0, ri), (-1, ri), colors.HexColor("#F7F3EC")))
         tbl.setStyle(TableStyle(style))
         tbl.hAlign = "LEFT"
         story.append(tbl)
@@ -797,7 +799,7 @@ def _build_pdf_reportlab(payload: Dict[str, Any]) -> bytes:
         chart.height = 70
         chart.width = content_width - 24
         chart.data = [[float(y["turnover_eur"]) for y in chart_years]]
-        chart.bars[0].fillColor = colors.HexColor("#1F3A55")
+        chart.bars[0].fillColor = ink
         chart.categoryAxis.categoryNames = [str(y["year"]) for y in chart_years]
         chart.categoryAxis.labels.fontName = "Helvetica"
         chart.categoryAxis.labels.fontSize = 7
@@ -841,13 +843,13 @@ def _build_pdf_reportlab(payload: Dict[str, Any]) -> bytes:
         story.append(Paragraph(T["no_flags"], body))
     else:
         sev_col = {"high": red, "medium": amber, "low": muted}
-        sev_bg = {"high": colors.HexColor("#F6E6E2"), "medium": colors.HexColor("#F6EDD9"), "low": colors.HexColor("#EEF0F2")}
+        sev_bg = {"high": colors.HexColor("#F4E9E7"), "medium": colors.HexColor("#F3ECDD"), "low": colors.HexColor("#E9EEF1")}
         f_rows = []
         for f in flags:
             sev = f.get("severity", "low")
             f_rows.append([
                 Paragraph(f"<b>{esc(SEVERITY_LABEL[lang].get(sev, sev).upper())}</b>", ParagraphStyle("sv", parent=cell, textColor=sev_col.get(sev, muted), fontSize=6.6)),
-                Paragraph(f"<b>{esc(f.get('title'))}</b><br/><font color='#6C675D' size='7'>{esc(f.get('evidence'))}</font>", cell),
+                Paragraph(f"<b>{esc(f.get('title'))}</b><br/><font color='#64625C' size='7'>{esc(f.get('evidence'))}</font>", cell),
             ])
         f_tbl = Table(f_rows, colWidths=[content_width * 0.11, content_width * 0.89])
         f_style = [
@@ -872,7 +874,7 @@ def _build_pdf_reportlab(payload: Dict[str, Any]) -> bytes:
     rt = Table([[Paragraph(f"<b>{esc(T['redteam'].upper())}</b><br/><br/>{esc(llm.get('red_team_critique') or '')}", body)]], colWidths=[content_width])
     rt.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, -1), red_bg),
-        ("BOX", (0, 0), (-1, -1), 0.6, colors.HexColor("#E2BFB6")),
+        ("BOX", (0, 0), (-1, -1), 0.6, colors.HexColor("#DDC0BC")),
         ("LINEBEFORE", (0, 0), (0, 0), 3, red),
         ("LEFTPADDING", (0, 0), (-1, -1), 10), ("RIGHTPADDING", (0, 0), (-1, -1), 10),
         ("TOPPADDING", (0, 0), (-1, -1), 8), ("BOTTOMPADDING", (0, 0), (-1, -1), 9),
@@ -955,23 +957,23 @@ def _build_pdf_weasyprint(payload: Dict[str, Any]) -> bytes:
     val_html = "".join(f"<li>{e(x)}</li>" for x in (llm.get("valuation_discussion_points") or []))
     html = f"""<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><style>
       @page {{ size: A4; margin: 22mm 16mm 18mm 16mm; }}
-      body {{ font-family: Helvetica, Arial, sans-serif; color: #0B1B2A; font-size: 9.5pt; line-height: 1.45; }}
-      h1 {{ font-family: Georgia, 'Times New Roman', serif; font-size: 22pt; margin: 0 0 2mm; }}
-      h2 {{ font-family: Georgia, 'Times New Roman', serif; font-size: 13pt; margin: 6mm 0 2mm; border-bottom: 0.4pt solid #DDD5C3; padding-bottom: 1mm; }}
-      .eyebrow {{ color: #9A7836; font-size: 7pt; letter-spacing: .14em; text-transform: uppercase; font-weight: bold; }}
-      .meta, .small {{ color: #6C675D; font-size: 8pt; }}
-      .banner {{ display: flex; background: #FAF6EE; border: 0.5pt solid #DDD5C3; margin: 4mm 0; }}
-      .score {{ background: #0B1B2A; color: #F4EFE4; padding: 4mm 6mm; font-family: Georgia, serif; font-size: 26pt; }}
-      .score small {{ color: #C9A868; font-family: Helvetica, sans-serif; font-size: 8pt; }}
+      body {{ font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #141618; font-size: 9.5pt; line-height: 1.5; }}
+      h1 {{ font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; letter-spacing: -0.04em; font-size: 23pt; margin: 0 0 2mm; }}
+      h2 {{ font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; letter-spacing: -0.03em; font-size: 13pt; margin: 6mm 0 2mm; border-bottom: 0.4pt solid #D8D4CA; padding-bottom: 1mm; }}
+      .eyebrow {{ color: #8A1C24; font-size: 7pt; letter-spacing: .14em; text-transform: uppercase; font-weight: bold; }}
+      .meta, .small {{ color: #64625C; font-size: 8pt; }}
+      .banner {{ display: flex; background: #F4F2EC; border: 0.5pt solid #D8D4CA; margin: 4mm 0; }}
+      .score {{ background: #0E0F10; color: #F6F4EF; padding: 4mm 6mm; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: bold; letter-spacing: -0.04em; font-size: 26pt; }}
+      .score small {{ color: #B8B2A5; font-family: Helvetica, Arial, sans-serif; font-weight: normal; letter-spacing: 0; font-size: 8pt; }}
       .banner .txt {{ padding: 3mm 5mm; }}
-      .banner .txt b {{ font-family: Georgia, serif; font-size: 14pt; font-weight: normal; }}
+      .banner .txt b {{ font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: bold; letter-spacing: -0.02em; font-size: 14pt; }}
       table {{ width: 100%; border-collapse: collapse; margin: 2mm 0 3mm; }}
-      th {{ background: #0B1B2A; color: #fff; text-align: left; padding: 1.5mm 2mm; font-size: 7.5pt; }}
-      td {{ padding: 1.4mm 2mm; border-bottom: 0.35pt solid #DDD5C3; font-size: 8.5pt; }}
-      .redteam {{ background: #FBF3EF; border-left: 1.2mm solid #8C2C28; padding: 3mm 4mm; margin-top: 3mm; }}
+      th {{ background: #0E0F10; color: #fff; text-align: left; padding: 1.5mm 2mm; font-size: 7.5pt; }}
+      td {{ padding: 1.4mm 2mm; border-bottom: 0.35pt solid #D8D4CA; font-size: 8.5pt; }}
+      .redteam {{ background: #F4E9E7; border-left: 1.2mm solid #8A1C24; padding: 3mm 4mm; margin-top: 3mm; }}
       .redteam b {{ font-size: 7.5pt; letter-spacing: .1em; }}
       ul, ol {{ margin: 1mm 0 2mm 5mm; padding: 0; }} li {{ margin: 0.7mm 0; }}
-      .disc {{ color: #6C675D; font-size: 7.2pt; margin-top: 6mm; border-top: 0.4pt solid #DDD5C3; padding-top: 2mm; }}
+      .disc {{ color: #64625C; font-size: 7.2pt; margin-top: 6mm; border-top: 0.4pt solid #D8D4CA; padding-top: 2mm; }}
     </style></head><body>
       <div class="eyebrow">{e(T['eyebrow'])}</div>
       <h1>{e(company.get('name'))}</h1>
@@ -1018,15 +1020,15 @@ def build_radar_xlsx(matches: List[Dict[str, Any]], meta: Dict[str, Any]) -> byt
         ("Eerder verzonden" if lang == "nl" else "Previously sent", str(meta.get("previously_sent", 0))),
     ]
     for label, value in rows:
-        ws.cell(row=r, column=1, value=label).font = Font(name="Calibri", bold=True, size=9, color=MUTED)
-        ws.cell(row=r, column=2, value=value).font = Font(name="Calibri", size=10, color=INK)
+        ws.cell(row=r, column=1, value=label).font = Font(name="Arial", bold=True, size=9, color=MUTED)
+        ws.cell(row=r, column=2, value=value).font = Font(name="Arial", size=10, color=INK)
         r += 1
     r += 1
     ws.cell(row=r, column=1, value=("Alle cijfers zijn deterministisch berekend uit openbare KBO/NBB-gegevens. "
                                     "Dit is geen beleggingsadvies. Volledige scores en dossiers zijn beschikbaar via het eenmalige IC-rapport."
                                     if lang == "nl" else
                                     "All figures are computed deterministically from public KBO/NBB data. "
-                                    "Not investment advice. Full scores and files are available via the one-off IC report.")).font = Font(name="Calibri", size=8, italic=True, color=MUTED)
+                                    "Not investment advice. Full scores and files are available via the one-off IC report.")).font = Font(name="Arial", size=8, italic=True, color=MUTED)
     _xl_widths(ws, [26, 70])
     ws.sheet_view.showGridLines = False
 
@@ -1051,10 +1053,10 @@ def build_radar_xlsx(matches: List[Dict[str, Any]], meta: Dict[str, Any]) -> byt
         for ci, v in enumerate(vals, start=1):
             c = ws2.cell(row=r, column=ci)
             if v is None:
-                c.value = "N/A"; c.font = Font(name="Calibri", size=9, color=MUTED, italic=True)
+                c.value = "N/A"; c.font = Font(name="Arial", size=9, color=MUTED, italic=True)
             else:
                 c.value = v
-                c.font = Font(name="Calibri", size=9, color=INK)
+                c.font = Font(name="Arial", size=9, color=INK)
                 if ci in (10, 11, 12):
                     c.number_format = eur_fmt
                 elif ci in (13, 14):

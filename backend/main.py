@@ -1139,11 +1139,11 @@ else:
     def ui_not_built() -> Response:
         return Response(
             "<!doctype html><meta charset='utf-8'><title>KMO Overname-Radar</title>"
-            "<body style='font-family:Georgia,serif;background:#0a1b2a;color:#f4efe4;padding:48px;line-height:1.6'>"
-            "<h1 style='font-weight:400'>KMO Overname-Radar</h1>"
+            "<body style='font-family:\"Helvetica Neue\",Helvetica,Arial,sans-serif;background:#f2f0ea;color:#141618;padding:48px;line-height:1.6'>"
+            "<h1 style='font-weight:700;letter-spacing:-0.04em'>KMO Overname-Radar</h1>"
             "<p>The web interface has not been built yet.</p>"
             "<p>Run <code>./start.sh</code> (macOS/Linux) or <code>start.bat</code> (Windows), "
             "or run <code>cd frontend &amp;&amp; npm install &amp;&amp; npm run build</code> and reload.</p>"
-            "<p>API docs: <a style='color:#c9a868' href='/docs'>/docs</a></p></body>",
+            "<p>API docs: <a style='color:#8a1c24' href='/docs'>/docs</a></p></body>",
             media_type="text/html",
         )

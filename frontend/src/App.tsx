@@ -114,13 +114,7 @@ export default function App() {
   }, [drawerDeal, closeDrawer]);
 
   if (auth.loading) {
-    return (
-      <div className="login">
-        <div className="login-inner">
-          <div className="login-mark">PE</div>
-        </div>
-      </div>
-    );
+    return <div className="login-splash">PE Deal OS</div>;
   }
 
   if (auth.required && !auth.authed) {

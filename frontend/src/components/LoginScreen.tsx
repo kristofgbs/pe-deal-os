@@ -5,7 +5,7 @@ interface Props {
   onSuccess: () => void;
 }
 
-/** Letterhead-style access screen shown when APP_PASSWORD is enabled. */
+/** Split-screen access screen shown when APP_PASSWORD is enabled. */
 export default function LoginScreen({ onSuccess }: Props) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -36,46 +36,52 @@ export default function LoginScreen({ onSuccess }: Props) {
 
   return (
     <div className="login">
-      <div className="login-frame"></div>
-      <div className="login-dot tl"></div>
-      <div className="login-dot tr"></div>
-      <div className="login-dot bl"></div>
-      <div className="login-dot br"></div>
+      <div className="login-shell">
+        <section className="login-intro">
+          <div className="login-brand">PE Deal OS · Private workspace</div>
+          <h1 className="login-statement">One system for every layer of the deal.</h1>
+          <div className="login-note">Sourcing · Screening · Due diligence · IC · Portfolio</div>
+        </section>
 
-      <div className="login-inner">
-        <div className="login-mark">PE</div>
-        <div className="login-wordmark">Deal OS</div>
-        <div className="login-rule"></div>
-        <div className="login-tagline">One system, six layers.</div>
-        <div className="login-note">Private Equity Operating System</div>
+        <section className="login-panel">
+          <div className="login-panel-inner">
+            <div className="login-eyebrow">Access control</div>
+            <h2>Enter workspace</h2>
+            <p className="login-copy">
+              This portal holds live deal data. Enter the access code printed in your terminal to continue.
+            </p>
 
-        <form className="login-form" onSubmit={submit}>
-          <label className="login-label" htmlFor="access-code">
-            Access code
-          </label>
-          <input
-            id="access-code"
-            ref={inputRef}
-            className="login-input"
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            placeholder="••••••"
-            autoComplete="off"
-            autoCapitalize="characters"
-            spellCheck={false}
-            maxLength={64}
-            disabled={busy}
-          />
-          <button type="submit" className="login-btn" disabled={busy || !code.trim()}>
-            {busy ? "Checking…" : "Enter workspace"}
-          </button>
-          <div className="login-error" role="alert">
-            {error || ""}
+            <form className="login-form" onSubmit={submit}>
+              <label className="login-label" htmlFor="access-code">
+                Access code
+              </label>
+              <input
+                id="access-code"
+                ref={inputRef}
+                className="login-input"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                placeholder="••••••"
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                maxLength={64}
+                disabled={busy}
+              />
+              <div className="login-error" role="alert">
+                {error || ""}
+              </div>
+              <button type="submit" className="login-btn" disabled={busy || !code.trim()}>
+                {busy ? "Checking…" : "Enter workspace"}
+              </button>
+            </form>
+
+            <div className="login-foot">
+              The access code is printed in your terminal when the server starts.
+            </div>
           </div>
-        </form>
+        </section>
       </div>
-
-      <div className="login-foot">Private access · the code is printed in your terminal</div>
     </div>
   );
 }

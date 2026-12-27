@@ -50,10 +50,10 @@ function summariseDetails(raw: string): string {
 }
 
 const RUN_STATUS_STYLE: Record<string, { bg: string; color: string }> = {
-  success: { bg: "#ecfdf5", color: "#166534" },
-  failed_permanent: { bg: "#fef2f2", color: "#b91c1c" },
-  retrying: { bg: "#fff7ed", color: "#9a3412" },
-  running: { bg: "#eff6ff", color: "#1d4ed8" },
+  success: { bg: "#e7efea", color: "#23533f" },
+  failed_permanent: { bg: "#f4e9e7", color: "#8a1c24" },
+  retrying: { bg: "#f3ecdd", color: "#7a571a" },
+  running: { bg: "#e9eef1", color: "#2f4f63" },
 };
 
 const AUDIT_LIMIT = 25;
