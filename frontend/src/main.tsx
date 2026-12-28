@@ -28,9 +28,7 @@ function titleFor(path: string, lang: Lang): string {
   if (path.startsWith("/legal/privacy")) return nl ? "Privacyverklaring — Praes" : "Privacy policy — Praes";
   if (path.startsWith("/legal/terms")) return nl ? "Algemene voorwaarden — Praes" : "Terms of service — Praes";
   if (path.startsWith("/radar")) return "Sector Intelligence — Praes";
-  return nl
-    ? "Praes — Belgische bedrijven screenen in tien seconden"
-    : "Praes — Screen Belgian companies in ten seconds";
+  return "Praes | M&A Screening";
 }
 
 function Root() {
