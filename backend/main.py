@@ -1128,7 +1128,7 @@ if os.path.isfile(os.path.join(_FRONTEND_DIST, "index.html")):
     _DIST_REAL = os.path.realpath(_FRONTEND_DIST)
     _INDEX_FILE = os.path.join(_DIST_REAL, "index.html")
 
-    @app.get("/{full_path:path}", include_in_schema=False)
+    @app.api_route("/{full_path:path}", methods=["GET", "HEAD"], include_in_schema=False)
     def spa_fallback(full_path: str) -> FileResponse:
         if full_path:
             candidate = os.path.realpath(os.path.join(_DIST_REAL, full_path))
