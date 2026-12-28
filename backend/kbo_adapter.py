@@ -21,13 +21,16 @@ from __future__ import annotations
 
 import base64
 import calendar
+import csv
 import datetime as dt
 import hashlib
+import io
 import json
 import re
 import secrets
 import uuid
 import xml.etree.ElementTree as ET
+from html.parser import HTMLParser
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import quote
 from xml.sax.saxutils import escape as xml_escape
@@ -573,9 +576,9 @@ def _http_get_json(
 
 def _provider_name() -> str:
     name = config.env("KBO_PROVIDER", "mock").strip().lower() or "mock"
-    if name not in ("mock", "api_bce", "cbeapi", "custom_http", "be_official"):
+    if name not in ("mock", "be_public", "be_official", "api_bce", "cbeapi", "custom_http"):
         raise ProviderConfigError(
-            f"Unknown KBO_PROVIDER '{name}'. Use mock | be_official | api_bce | cbeapi | custom_http."
+            f"Unknown KBO_PROVIDER '{name}'. Use mock | be_public | be_official | api_bce | cbeapi | custom_http."
         )
     return name
 
@@ -1562,6 +1565,632 @@ def _fetch_be_official(ent: str) -> Dict[str, Any]:
     return finalize_company(company, "be_official")
 
 
+
+
+# --------------------------------------------------------------------------- #
+# Provider: be_public — free official Belgian sources, no account required
+#   - KBO/BCE Public Search (public consultation page: identity, address, NACE, functions)
+#   - NBB CBSO consultation (published deposits + annual accounts CSV)
+# Never guesses missing figures: absent rubrics stay None.
+# --------------------------------------------------------------------------- #
+class _HtmlNode:
+    __slots__ = ("tag", "attrs", "children", "parent")
+
+    def __init__(self, tag: str, attrs: Optional[List[Tuple[str, Any]]] = None, parent: Optional["_HtmlNode"] = None):
+        self.tag = tag
+        self.attrs = {str(k).lower(): (v or "") for k, v in (attrs or [])}
+        self.children: List[Any] = []
+        self.parent = parent
+
+
+_HTML_VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
+
+
+class _DomBuilder(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.root = _HtmlNode("")
+        self._stack: List[_HtmlNode] = [self.root]
+        self._skip_depth = 0
+
+    def handle_starttag(self, tag: str, attrs: List[Tuple[str, Optional[str]]]) -> None:
+        tag = tag.lower()
+        if tag in ("script", "style"):
+            self._skip_depth += 1
+            return
+        if self._skip_depth:
+            return
+        node = _HtmlNode(tag, attrs, self._stack[-1])
+        self._stack[-1].children.append(node)
+        if tag not in _HTML_VOID:
+            self._stack.append(node)
+
+    def handle_startendtag(self, tag: str, attrs: List[Tuple[str, Optional[str]]]) -> None:
+        tag = tag.lower()
+        if tag in ("script", "style") or self._skip_depth:
+            return
+        self._stack[-1].children.append(_HtmlNode(tag, attrs, self._stack[-1]))
+
+    def handle_endtag(self, tag: str) -> None:
+        tag = tag.lower()
+        if tag in ("script", "style"):
+            if self._skip_depth:
+                self._skip_depth -= 1
+            return
+        if self._skip_depth:
+            return
+        for i in range(len(self._stack) - 1, 0, -1):
+            if self._stack[i].tag == tag:
+                del self._stack[i:]
+                break
+
+    def handle_data(self, data: str) -> None:
+        if self._skip_depth:
+            return
+        self._stack[-1].children.append(data)
+
+
+def _dom_walk(node: _HtmlNode) -> List[_HtmlNode]:
+    out: List[_HtmlNode] = []
+    stack = [node]
+    while stack:
+        cur = stack.pop()
+        out.append(cur)
+        for child in reversed(cur.children):
+            if isinstance(child, _HtmlNode):
+                stack.append(child)
+    return out
+
+
+def _dom_find(node: _HtmlNode, tag: Optional[str] = None, node_id: Optional[str] = None) -> Optional[_HtmlNode]:
+    for cur in _dom_walk(node):
+        if tag and cur.tag != tag:
+            continue
+        if node_id and cur.attrs.get("id") != node_id:
+            continue
+        return cur
+    return None
+
+
+def _dom_collect(node: Any, out: List[str], skip_classes: Tuple[str, ...] = ()) -> None:
+    if isinstance(node, str):
+        out.append(re.sub(r"\s+", " ", node.replace("\xa0", " ")))
+        return
+    if not isinstance(node, _HtmlNode):
+        return
+    if node.tag in ("script", "style"):
+        return
+    classes = node.attrs.get("class", "").split()
+    if skip_classes and any(c in skip_classes for c in classes):
+        return
+    if node.tag == "br":
+        out.append("\n")
+        return
+    for child in node.children:
+        _dom_collect(child, out, skip_classes)
+
+
+def _dom_lines(node: Optional[_HtmlNode], skip_classes: Tuple[str, ...] = ()) -> List[str]:
+    if node is None:
+        return []
+    parts: List[str] = []
+    _dom_collect(node, parts, skip_classes)
+    text = "".join(parts)
+    lines = [_norm_ws(line) for line in text.split("\n")]
+    return [line for line in lines if line]
+
+
+def _dom_direct_rows(table: _HtmlNode) -> List[_HtmlNode]:
+    rows: List[_HtmlNode] = []
+
+    def walk(node: _HtmlNode) -> None:
+        for child in node.children:
+            if not isinstance(child, _HtmlNode):
+                continue
+            if child.tag == "tr":
+                rows.append(child)
+            elif child.tag != "table":
+                walk(child)
+
+    walk(table)
+    return rows
+
+
+def _dom_row_cells(row: _HtmlNode) -> List[_HtmlNode]:
+    cells: List[_HtmlNode] = []
+
+    def walk(node: _HtmlNode) -> None:
+        for child in node.children:
+            if not isinstance(child, _HtmlNode):
+                continue
+            if child.tag in ("td", "th"):
+                cells.append(child)
+            elif child.tag != "table":
+                walk(child)
+
+    walk(row)
+    return cells
+
+
+_KBO_MONTHS = {
+    "januari": 1, "februari": 2, "maart": 3, "april": 4, "mei": 5, "juni": 6,
+    "juli": 7, "augustus": 8, "september": 9, "oktober": 10, "november": 11, "december": 12,
+    "jan": 1, "feb": 2, "mrt": 3, "apr": 4, "jun": 6, "jul": 7, "aug": 8, "sep": 9, "sept": 9,
+    "okt": 10, "nov": 11, "dec": 12,
+    "janvier": 1, "février": 2, "fevrier": 2, "mars": 3, "avril": 4, "mai": 5, "juin": 6,
+    "juillet": 7, "août": 8, "aout": 8, "septembre": 9, "octobre": 10, "novembre": 11, "décembre": 12, "decembre": 12,
+}
+
+
+def _kbo_public_date(text: str) -> Optional[str]:
+    raw = _norm_ws(text)
+    raw = re.sub(r"^sinds\s+", "", raw, flags=re.I)
+    m = re.search(r"(\d{4})-(\d{2})-(\d{2})", raw)
+    if m:
+        return _iso_date(m.group(0))
+    m = re.search(r"(\d{1,2})\s+([A-Za-zÀ-ÿ.]+)\s+(\d{4})", raw)
+    if m:
+        month = _KBO_MONTHS.get(m.group(2).lower().rstrip("."))
+        if month:
+            try:
+                return dt.date(int(m.group(3)), month, int(m.group(1))).isoformat()
+            except ValueError:
+                return None
+    return None
+
+
+def _kbo_public_nace(root: _HtmlNode) -> List[Dict[str, str]]:
+    """Collect current NACE-BEL activities from the highest version Btw section."""
+    sections: Dict[int, List[Tuple[str, str]]] = {}
+    for table in _dom_walk(root):
+        if table.tag != "table":
+            continue
+        version: Optional[int] = None
+        for row in _dom_direct_rows(table):
+            headings = [n for n in _dom_walk(row) if n.tag == "h2"]
+            if headings:
+                heading = " ".join(_dom_lines(headings[0]))
+                m = re.match(r"^Btw-activiteiten\s+Nacebelcode\s+versie\s+(\d{4})", heading, re.I)
+                version = int(m.group(1)) if m else None
+                continue
+            if version is None:
+                continue
+            cells = _dom_row_cells(row)
+            if not cells:
+                continue
+            for line in _dom_lines(cells[0]):
+                if not line.lower().startswith("btw"):
+                    continue
+                m = re.search(r"(\d{2}\.\d{3})\s*-\s*(.+)$", line)
+                if not m:
+                    continue
+                code = m.group(1).replace(".", "")
+                label = _norm_ws(m.group(2))
+                label = re.sub(r"\s+Sinds\s+.*$", "", label)
+                sections.setdefault(version, []).append((code, label))
+    if not sections:
+        return []
+    latest = max(sections)
+    seen: set[str] = set()
+    out: List[Dict[str, str]] = []
+    for code, label in sections[latest]:
+        if code in seen:
+            continue
+        seen.add(code)
+        out.append({"code": code, "label": label})
+        if len(out) >= 12:
+            break
+    return out
+
+
+def _kbo_public_person(cell: _HtmlNode) -> Optional[str]:
+    parts: List[str] = []
+    enterprise_numbers: List[str] = []
+
+    def walk(node: Any) -> None:
+        if isinstance(node, str):
+            parts.append(node.replace("\xa0", " "))
+            return
+        if not isinstance(node, _HtmlNode):
+            return
+        if node.tag == "a":
+            m = re.search(r"ondernemingsnummer=(\d+)", node.attrs.get("href", ""))
+            if m:
+                digits = m.group(1)
+                if digits.isdigit() and len(digits) <= 10:
+                    digits = digits.zfill(10)
+                    enterprise_numbers.append(format_enterprise_number(digits))
+                else:
+                    enterprise_numbers.append(digits)
+                return
+        for child in node.children:
+            walk(child)
+
+    walk(cell)
+    raw = _norm_ws("".join(parts))
+    raw = re.sub(r"\(\s*\)", "", raw)
+    raw = raw.strip(" ,;")
+    if raw:
+        if "," in raw:
+            surname, given = raw.split(",", 1)
+            surname = _norm_ws(surname)
+            given = _norm_ws(given).strip(" ,")
+            if surname and given:
+                return f"{given} {surname}"
+        return raw
+    return enterprise_numbers[0] if enterprise_numbers else None
+
+
+def _parse_kbo_public_html(html_text: str, ent: str) -> Dict[str, Any]:
+    """Parse the public KBO/BCE consultation page for one enterprise."""
+    low = html_text.lower()
+    if (
+        "bestaat niet in kbo" in low
+        or "bestaat niet in de kbo" in low
+        or "geen gegevens van de entiteit gevonden" in low
+        or "does not exist in the" in low
+        or "n'existe pas" in low
+    ):
+        raise CompanyNotFoundError("Enterprise number not found in the KBO/BCE register.")
+    try:
+        builder = _DomBuilder()
+        builder.feed(html_text)
+        root = builder.root
+    except Exception as exc:
+        raise ProviderError(f"KBO Public Search returned unreadable HTML: {exc}") from exc
+
+    info: Dict[str, _HtmlNode] = {}
+    for table in _dom_walk(root):
+        if table.tag != "table":
+            continue
+        for row in _dom_direct_rows(table):
+            cells = _dom_row_cells(row)
+            if len(cells) < 2:
+                continue
+            label = " ".join(_dom_lines(cells[0]))
+            if label.endswith(":") and label not in info:
+                info[label] = cells[1]
+    if "Ondernemingsnummer:" not in info:
+        raise ProviderError("KBO Public Search page did not contain company details.")
+
+    number_lines = _dom_lines(info.get("Ondernemingsnummer:"))
+    page_number = normalize_enterprise_number(number_lines[0]) if number_lines else None
+    if page_number != ent:
+        raise ProviderError("KBO Public Search returned a different enterprise number.")
+
+    name_lines = _dom_lines(info.get("Naam:"), skip_classes=("upd",))
+    name = name_lines[0] if name_lines else None
+    if not name:
+        alt = _dom_lines(info.get("Commerciële Naam:"), skip_classes=("upd",))
+        name = alt[0] if alt else None
+
+    status_lines = _dom_lines(info.get("Status:"), skip_classes=("upd",))
+    status_text = (status_lines[0] if status_lines else "").lower()
+    if "actief" in status_text:
+        status: Optional[str] = "active"
+    elif "stopgezet" in status_text or "werd stopgezet" in low:
+        status = "stopped"
+    else:
+        status = None
+
+    start_lines = _dom_lines(info.get("Begindatum:"), skip_classes=("upd",))
+    start_date = _kbo_public_date(start_lines[0]) if start_lines else None
+
+    form_lines = _dom_lines(info.get("Rechtsvorm:"), skip_classes=("upd",))
+    legal_form = form_lines[0] if form_lines else None
+
+    postal_code: Optional[str] = None
+    municipality: Optional[str] = None
+    addr_lines = _dom_lines(info.get("Adres van de zetel:"), skip_classes=("upd",))
+    for line in addr_lines:
+        m = re.match(r"^(\d{4})\s+(.+)$", line)
+        if m:
+            postal_code = m.group(1)
+            municipality = _norm_ws(m.group(2))
+            break
+
+    website: Optional[str] = None
+    site_node = info.get("Webadres:")
+    if site_node is not None:
+        site_text = " ".join(_dom_lines(site_node))
+        if "geen gegevens" not in site_text.lower():
+            for node in _dom_walk(site_node):
+                href = node.attrs.get("href", "").strip() if node.tag == "a" else ""
+                if href.lower().startswith(("http://", "https://")):
+                    website = href
+                    break
+            if not website:
+                lines = _dom_lines(site_node, skip_classes=("upd",))
+                if lines and "geen gegevens" not in lines[0].lower():
+                    website = lines[0]
+
+    functions: List[Dict[str, Any]] = []
+    fn_table = _dom_find(root, tag="table", node_id="toonfctie")
+    if fn_table is not None:
+        seen_roles: set[Tuple[str, str, Optional[str]]] = set()
+        for row in _dom_direct_rows(fn_table):
+            cells = _dom_row_cells(row)
+            if len(cells) < 2:
+                continue
+            role = " ".join(_dom_lines(cells[0]))
+            person = _kbo_public_person(cells[1])
+            if not role or not person:
+                continue
+            start: Optional[str] = None
+            if len(cells) >= 3:
+                date_text = " ".join(_dom_lines(cells[2]))
+                start = _kbo_public_date(date_text) if date_text else None
+            key = (role, person, start)
+            if key in seen_roles:
+                continue
+            seen_roles.add(key)
+            functions.append({"role": role, "name": person, "start_date": start, "end_date": None})
+
+    return {
+        "enterprise_number": ent,
+        "name": name,
+        "legal_form": legal_form,
+        "status": status,
+        "start_date": start_date,
+        "municipality": municipality,
+        "postal_code": postal_code,
+        "region": region_from_postal(postal_code),
+        "nace_codes": _kbo_public_nace(root),
+        "website": website,
+        "company_size_category": None,
+        "financial_years": [],
+        "management_roles": functions,
+        "recent_gazette_events": [],
+    }
+
+
+def _http_get_text(
+    url: str,
+    headers: Dict[str, str],
+    timeout: float,
+    what: str,
+) -> Tuple[int, str]:
+    try:
+        import httpx
+    except ImportError as exc:  # pragma: no cover - dependency is in requirements.txt
+        raise ProviderConfigError("The 'httpx' package is required for live KBO providers.") from exc
+
+    last_error: Optional[Exception] = None
+    for attempt in range(3):  # 1 try + 2 retries
+        try:
+            resp = httpx.get(url, headers=headers, timeout=timeout, follow_redirects=True)
+            if resp.status_code in (429, 500, 502, 503, 504) and attempt < 2:
+                import time as _time
+
+                _time.sleep(0.5 * (2 ** attempt))
+                continue
+            return resp.status_code, resp.text
+        except Exception as exc:  # network / timeout
+            last_error = exc
+            if attempt < 2:
+                import time as _time
+
+                _time.sleep(0.5 * (2 ** attempt))
+                continue
+    raise ProviderError(f"Public data request failed for {what}: {last_error}")
+
+
+_PUBLIC_USER_AGENT = "Praes/1.0 (+https://praes.vercel.app)"
+
+
+def _fetch_kbo_public_html(ent: str, lang: str = "nl") -> str:
+    timeout = config.float_env("KBO_API_TIMEOUT_SECONDS", 15.0)
+    language = "fr" if lang == "fr" else "nl"
+    url = f"https://kbopub.economie.fgov.be/kbopub/toonondernemingps.html?lang={language}&ondernemingsnummer={ent}"
+    headers = {"Accept": "text/html,application/xhtml+xml", "User-Agent": _PUBLIC_USER_AGENT}
+    status, text = _http_get_text(url, headers, timeout, f"KBO public page {ent}")
+    if status == 404:
+        raise CompanyNotFoundError("Enterprise number not found in the KBO/BCE register.")
+    if status >= 400:
+        raise ProviderError(f"KBO Public Search returned HTTP {status} for {ent}.")
+    if not text.strip():
+        raise ProviderError(f"KBO Public Search returned an empty page for {ent}.")
+    return text
+
+
+# ---- NBB public consultation (no subscription key needed) ----------------- #
+_NBB_PUBLIC_BASE = "https://consult.cbso.nbb.be"
+
+
+def _nbb_public_base() -> str:
+    return (config.env("NBB_PUBLIC_BASE_URL", "").strip() or _NBB_PUBLIC_BASE).rstrip("/")
+
+
+def _iso_from_timestamp(value: Any) -> Optional[str]:
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text:
+        return None
+    try:
+        return dt.date.fromisoformat(text[:10]).isoformat()
+    except ValueError:
+        return None
+
+
+def _parse_nbb_public_deposits(body: Any) -> List[Dict[str, Any]]:
+    if isinstance(body, dict):
+        content = _ci_get(body, "content")
+    elif isinstance(body, list):
+        content = body
+    else:
+        content = None
+    if not isinstance(content, list):
+        return []
+    out: List[Dict[str, Any]] = []
+    seen_ids: set[str] = set()
+    for item in content:
+        if not isinstance(item, dict):
+            continue
+        deposit_id = str(_ci_get(item, "id") or "").strip()
+        if not deposit_id or deposit_id in seen_ids:
+            continue
+        status = str(_ci_get(item, "status") or "PUBLISHED").strip().upper()
+        if status and status != "PUBLISHED":
+            continue
+        model_id = str(_ci_get(item, "modelId") or _ci_get(item, "model") or "").strip()
+        schema = _nbb_model_schema(model_id)
+        if schema is None:
+            continue
+        end_date = _iso_from_timestamp(_ci_get(item, "periodEndDate"))
+        start_date = _iso_from_timestamp(_ci_get(item, "periodStartDate"))
+        deposit_date = _iso_from_timestamp(_ci_get(item, "depositDate"))
+        year: Optional[int] = None
+        if end_date:
+            year = int(end_date[:4])
+        else:
+            year_raw = _ci_get(item, "periodEndDateYear")
+            try:
+                year = int(year_raw) if year_raw is not None else None
+            except (TypeError, ValueError):
+                year = None
+        if year is None:
+            continue
+        file_type = str(_ci_get(item, "importFileType") or "").strip().upper()
+        migration = bool(_ci_get(item, "migration"))
+        downloadable = file_type in ("XBRL", "ZIP") and not migration
+        language = str(_ci_get(item, "language") or "").strip().upper()
+        seen_ids.add(deposit_id)
+        out.append({
+            "id": deposit_id,
+            "model_id": model_id,
+            "schema": schema,
+            "language": language,
+            "year": year,
+            "start_date": start_date,
+            "end_date": end_date,
+            "deposit_date": deposit_date,
+            "reference": str(_ci_get(item, "reference") or "").strip() or None,
+            "file_type": file_type,
+            "migration": migration,
+            "downloadable": downloadable,
+        })
+    return out
+
+
+def _select_nbb_public_deposits(deposits: List[Dict[str, Any]], max_candidates: int = 3) -> List[Dict[str, Any]]:
+    """Latest downloadable filing per fiscal year, preferring the Dutch deposit."""
+    language_rank = {"NL": 4, "FR": 3, "EN": 2, "DE": 1}
+    best: Dict[int, Tuple[Tuple[str, int, str], Dict[str, Any]]] = {}
+    for dep in deposits:
+        if not dep.get("downloadable"):
+            continue
+        year = dep.get("year")
+        if year is None:
+            continue
+        rank = (
+            str(dep.get("deposit_date") or ""),
+            language_rank.get(str(dep.get("language") or "").upper(), 0),
+            str(dep.get("id") or ""),
+        )
+        current = best.get(year)
+        if current is None or rank > current[0]:
+            best[year] = (rank, dep)
+    selected = [v[1] for v in best.values()]
+    selected.sort(key=lambda d: (str(d.get("end_date") or ""), str(d.get("deposit_date") or ""), str(d.get("id") or "")), reverse=True)
+    return selected[:max_candidates]
+
+
+def _parse_nbb_public_csv(csv_text: str) -> Dict[str, Any]:
+    """Parse the NBB consultation CSV: metadata rows + rubric code/value rows."""
+    meta: Dict[str, str] = {}
+    rubrics: List[Dict[str, str]] = []
+    reader = csv.reader(io.StringIO(csv_text))
+    for row in reader:
+        if len(row) < 2:
+            continue
+        key = str(row[0] or "").strip()
+        value = str(row[1] or "").strip()
+        if not key:
+            continue
+        if re.match(r"^[0-9][0-9A-Za-z/]*$", key):
+            if value != "":
+                rubrics.append({"Code": key, "Value": value, "Period": "N"})
+        else:
+            meta[key.lower()] = value
+    return {"meta": meta, "rubrics": rubrics}
+
+
+def _map_nbb_public_csv(csv_text: str, deposit: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    parsed = _parse_nbb_public_csv(csv_text)
+    rubrics = parsed["rubrics"]
+    meta = parsed["meta"]
+    if not rubrics:
+        return None
+    end_date = _iso_from_timestamp(meta.get("accounting period end date")) or deposit.get("end_date")
+    year: Optional[int] = None
+    if end_date:
+        year = int(end_date[:4])
+    elif deposit.get("year") is not None:
+        year = int(deposit["year"])
+    if year is None:
+        return None
+    model_code = meta.get("model code") or deposit.get("model_id")
+    schema = _nbb_model_schema(model_code) or deposit.get("schema")
+    ref = {
+        "year": year,
+        "schema": schema,
+        "end_date": end_date,
+        "deposit_date": deposit.get("deposit_date"),
+    }
+    return _map_nbb_accounting_data({"Rubrics": rubrics}, ref)
+
+
+def _fetch_nbb_public_financials(ent: str) -> List[Dict[str, Any]]:
+    base = _nbb_public_base()
+    timeout = config.float_env("NBB_API_TIMEOUT_SECONDS", 20.0)
+    headers = {"Accept": "application/json", "User-Agent": _PUBLIC_USER_AGENT}
+    url = (
+        f"{base}/api/rs-consult/published-deposits"
+        f"?page=0&size=50&enterpriseNumber={ent}&sort=depositDate,desc"
+    )
+    status, body = _http_get_json(url, headers, timeout, f"NBB public deposits {ent}")
+    if status == 404:
+        return []
+    if status == 429:
+        raise ProviderError("NBB consultation rate limit exceeded. Try again later.")
+    if status != 200:
+        raise ProviderError(f"NBB consultation references request failed for {ent} (HTTP {status}).")
+
+    deposits = _select_nbb_public_deposits(_parse_nbb_public_deposits(body))
+    if not deposits:
+        return []
+
+    years: List[Dict[str, Any]] = []
+    csv_headers = {"Accept": "text/csv, */*", "User-Agent": _PUBLIC_USER_AGENT}
+    for dep in deposits:
+        csv_url = (
+            f"{base}/api/external/broker/public/deposits/consult/csv/"
+            f"{quote(str(dep['id']), safe='')}"
+        )
+        st, text = _http_get_text(csv_url, csv_headers, timeout, f"NBB public accounts {dep['id']}")
+        if st in (400, 403, 404, 406):
+            continue
+        if st == 429:
+            raise ProviderError("NBB consultation rate limit exceeded. Try again later.")
+        if st != 200:
+            continue  # skip unusable deposit, keep any other years
+        mapped = _map_nbb_public_csv(text, dep)
+        if mapped is None:
+            continue
+        years.append(mapped)
+        if len(years) >= 3:
+            break
+    return years
+
+
+def _fetch_be_public(ent: str) -> Dict[str, Any]:
+    html_text = _fetch_kbo_public_html(ent, "nl")
+    company = _parse_kbo_public_html(html_text, ent)
+    company["financial_years"] = _fetch_nbb_public_financials(ent)
+    return finalize_company(company, "be_public")
+
+
 # --------------------------------------------------------------------------- #
 # public API
 # --------------------------------------------------------------------------- #
@@ -1570,13 +2199,15 @@ def _provider_used() -> str:
     if provider == "mock" and not config.public_mock_allowed():
         raise ProviderConfigError(
             "Public mock data is not allowed in this mode (MOCK_MODE=false, APP_ENV=production or "
-            "PUBLIC_DATA_MODE=live). Configure KBO_PROVIDER=be_official (free official KBO/NBB sources), "
-            "api_bce, cbeapi or custom_http."
+            "PUBLIC_DATA_MODE=live). Configure KBO_PROVIDER=be_public (free official KBO/NBB sources, "
+            "no account needed), be_official, api_bce, cbeapi or custom_http."
         )
     return provider
 
 
 def _fetch_live(provider: str, ent: str) -> Dict[str, Any]:
+    if provider == "be_public":
+        return _fetch_be_public(ent)
     if provider == "be_official":
         return _fetch_be_official(ent)
     if provider == "api_bce":

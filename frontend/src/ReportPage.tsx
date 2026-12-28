@@ -343,6 +343,17 @@ function FlagsList({ flags, c, lang }: { flags: RedFlag[]; c: Copy; lang: Lang }
   );
 }
 
+function sourceLabel(source?: string): string {
+  const labels: Record<string, string> = {
+    be_public: "KBO/BCE + NBB",
+    be_official: "KBO/BCE + NBB",
+    api_bce: "KBO/BCE",
+    cbeapi: "KBO/BCE",
+    mock: "Demo / mock",
+  };
+  return source ? labels[source] || source : "—";
+}
+
 export default function ReportPage({ token, lang, setLang }: Props) {
   const [data, setData] = useState<PublicReportResponse | null>(null);
   const [error, setError] = useState<{ status: number; message: string } | null>(null);
@@ -626,7 +637,7 @@ export default function ReportPage({ token, lang, setLang }: Props) {
                 {regionLabel !== NA && <div><dt>{c.region}</dt><dd>{regionLabel}</dd></div>}
                 {report.company.company_size_category && <div><dt>{c.size}</dt><dd>{report.company.company_size_category}</dd></div>}
                 <div><dt>{c.yearModel}</dt><dd>{latest.year ?? NA} · {modelLabel}</dd></div>
-                <div><dt>{c.source}</dt><dd>{report.data_source}</dd></div>
+                <div><dt>{c.source}</dt><dd>{sourceLabel(report.data_source)}</dd></div>
                 {report.company.website && (
                   <div>
                     <dt>{c.website}</dt>

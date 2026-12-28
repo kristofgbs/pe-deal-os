@@ -139,7 +139,10 @@ export default function PublicSite({ lang, setLang }: Props) {
     window.setTimeout(() => inputRef.current?.focus(), 200);
   };
 
+  const checkoutUnavailable = config?.checkout_mode === "unavailable";
+
   const openReportModal = (ent?: string) => {
+    if (checkoutUnavailable) return;
     setReportModal({ open: true, number: ent || preview?.company.enterprise_number || number || "" });
   };
 
@@ -179,7 +182,7 @@ export default function PublicSite({ lang, setLang }: Props) {
   const priceRadar = config?.pricing.radar_weekly_eur ?? 49;
   const priceCustom = config?.pricing.radar_custom_eur ?? 299;
   const currency = config?.pricing.currency === "EUR" || !config ? "€" : `${config.pricing.currency} `;
-  const unavailable = config?.checkout_mode === "unavailable";
+  const unavailable = checkoutUnavailable;
 
   return (
     <PageShell lang={lang} setLang={setLang} t={t} config={config}>
@@ -277,6 +280,7 @@ export default function PublicSite({ lang, setLang }: Props) {
             t={t}
             onUnlock={() => openReportModal(preview.company.enterprise_number)}
             onReset={resetPreview}
+            unavailable={unavailable}
           />
         </div>
       )}
@@ -337,7 +341,7 @@ export default function PublicSite({ lang, setLang }: Props) {
                 onClick={() => openReportModal()}
                 disabled={unavailable}
               >
-                {t("pricing.card1.cta")} <ArrowRight size={15} />
+                {unavailable ? t("pricing.unavailableCta") : t("pricing.card1.cta")} <ArrowRight size={15} />
               </button>
             </article>
 
@@ -365,7 +369,7 @@ export default function PublicSite({ lang, setLang }: Props) {
                 onClick={() => setRadarOpen(true)}
                 disabled={unavailable}
               >
-                {t("pricing.card2.cta")} <ArrowRight size={15} />
+                {unavailable ? t("pricing.unavailableCta") : t("pricing.card2.cta")} <ArrowRight size={15} />
               </button>
             </article>
 
@@ -398,6 +402,8 @@ export default function PublicSite({ lang, setLang }: Props) {
               </a>
             </article>
           </div>
+
+          {unavailable && <p className="pricing-unavailable-note" role="status">{t("pricing.unavailableNote")}</p>}
 
           <div className="portal-toggle-row">
             <button type="button" className="text-link" onClick={() => setShowPortal((v) => !v)}>

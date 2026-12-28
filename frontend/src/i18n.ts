@@ -47,6 +47,8 @@ const NL: Record<string, string> = {
   "preview.lockedText":
     "Acquisition Fit Score met onderbouwing per criterium, drie jaar financiële analyse, alle rode vlaggen, IC one-pager, red-team-kritiek, due-diligence-vragen en PDF- en Excel-export.",
   "preview.unlockCta": "Ontgrendel het dossier — €29",
+  "preview.unavailableCta": "Binnenkort beschikbaar",
+  "preview.unavailableNote": "Online bestellen is tijdelijk niet beschikbaar. De gratis analyse hierboven werkt wel.",
   "preview.moreInfo": "Bekijk alle prijzen",
 
   "locked.ic.title": "IC one-pager & investeringsthese",
@@ -91,6 +93,8 @@ const NL: Record<string, string> = {
   "pricing.card2.f5": "Al rondgestuurde bedrijven worden niet herhaald",
   "pricing.card2.f6": "Maandelijks opzegbaar",
   "pricing.card2.cta": "Start screening",
+  "pricing.unavailableCta": "Tijdelijk niet beschikbaar",
+  "pricing.unavailableNote": "Online bestellen is tijdelijk niet beschikbaar. De gratis bedrijfsanalyse blijft volledig werken.",
   "pricing.card3.name": "Maatwerk Screening",
   "pricing.card3.desc": "Voor PE-funds en family offices met eigen zoekcriteria.",
   "pricing.card3.f1": "Criteria op maat: NACE, regio, omzet, winst, groei, balans",
@@ -228,6 +232,8 @@ const EN: Record<string, string> = {
   "preview.lockedText":
     "Acquisition Fit Score with criterion-by-criterion substantiation, three-year financial analysis, all red flags, IC one-pager, red-team critique, due diligence questions and PDF and Excel export.",
   "preview.unlockCta": "Unlock the dossier — €29",
+  "preview.unavailableCta": "Coming soon",
+  "preview.unavailableNote": "Online ordering is temporarily unavailable. The free analysis above still works.",
   "preview.moreInfo": "See all pricing",
 
   "locked.ic.title": "IC one-pager & investment thesis",
@@ -272,6 +278,8 @@ const EN: Record<string, string> = {
   "pricing.card2.f5": "Companies already sent are never repeated",
   "pricing.card2.f6": "Cancel monthly",
   "pricing.card2.cta": "Start screening",
+  "pricing.unavailableCta": "Temporarily unavailable",
+  "pricing.unavailableNote": "Online ordering is temporarily unavailable. The free company analysis remains fully available.",
   "pricing.card3.name": "Custom Screening",
   "pricing.card3.desc": "For PE funds and family offices with their own search criteria.",
   "pricing.card3.f1": "Custom criteria: NACE, region, turnover, profit, growth, balance sheet",

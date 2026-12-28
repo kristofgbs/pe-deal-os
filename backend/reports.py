@@ -207,6 +207,20 @@ AMBER = "7A571A"
 # --------------------------------------------------------------------------- #
 # payload
 # --------------------------------------------------------------------------- #
+_SOURCE_LABELS = {
+    "be_public": "KBO/BCE + NBB",
+    "be_official": "KBO/BCE + NBB",
+    "api_bce": "KBO/BCE",
+    "cbeapi": "KBO/BCE",
+    "mock": "Demo / mock",
+}
+
+
+def source_label(source: Any) -> str:
+    text = str(source or "").strip()
+    return _SOURCE_LABELS.get(text, text)
+
+
 def build_report_payload(order_id: str, company: Dict[str, Any], lang: str = "nl", mock_mode: bool = False) -> Dict[str, Any]:
     """Compute all facts deterministically, then get validated prose."""
     import agents  # local import avoids a module import cycle at load time
@@ -379,7 +393,7 @@ def build_xlsx_report(payload: Dict[str, Any]) -> bytes:
         ("NACE", _nace_text(company)),
         ("Regio" if lang == "nl" else "Region", f"{company.get('municipality') or ''} · {_region_label(company.get('region'), lang)}"),
         ("Website", company.get("website") or "N/A"),
-        (T["sources"][0] if isinstance(T["sources"], list) else T["sources"], f"{company.get('data_source')} · {_fmt_date(company.get('fetched_at'))}"),
+        (T["sources"][0] if isinstance(T["sources"], list) else T["sources"], f"{source_label(company.get('data_source'))} · {_fmt_date(company.get('fetched_at'))}"),
     ]
     for label, value in identity:
         ws.cell(row=r, column=1, value=label).font = Font(name="Arial", bold=True, size=9, color=MUTED)
@@ -727,7 +741,7 @@ def _build_pdf_reportlab(payload: Dict[str, Any]) -> bytes:
     )
     score_right = Paragraph(
         f'<font name="Helvetica-Bold" size="12.5" color="#0E0F10">{esc(payload.get("verdict_label") or "")}</font><br/>'
-        f'<font name="Helvetica" size="8" color="#64625C">{esc(band_txt)} · {esc(T["mock_note"]) if payload.get("mock_mode") else esc(company.get("data_source") or "")}</font><br/>'
+        f'<font name="Helvetica" size="8" color="#64625C">{esc(band_txt)} · {esc(T["mock_note"]) if payload.get("mock_mode") else esc(source_label(company.get("data_source")))}</font><br/>'
         f'<font name="Helvetica" size="7" color="#64625C">{esc(T["generated"])} {esc(_fmt_date(payload.get("generated_at")))} · Order {esc(payload.get("order_id"))}</font>',
         ParagraphStyle("sr", parent=body, leading=16),
     )
@@ -1058,7 +1072,7 @@ def build_radar_xlsx(matches: List[Dict[str, Any]], meta: Dict[str, Any]) -> byt
             i, m.get("name"), m.get("formatted_number"), _region_label(m.get("region"), lang), m.get("nace_text") or "N/A",
             m.get("years_active"), m.get("score"), _band_label(m.get("band") or "", lang), m.get("latest_year") or "N/A",
             m.get("turnover_eur"), m.get("net_income_eur"), m.get("equity_eur"), m.get("net_margin_pct"), m.get("solvency_pct"),
-            m.get("current_ratio"), m.get("red_flag_count", 0), m.get("red_flags_text") or "—", m.get("data_source") or "N/A",
+            m.get("current_ratio"), m.get("red_flag_count", 0), m.get("red_flags_text") or "—", source_label(m.get("data_source")) or "N/A",
         ]
         for ci, v in enumerate(vals, start=1):
             c = ws2.cell(row=r, column=ci)

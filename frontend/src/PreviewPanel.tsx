@@ -28,6 +28,7 @@ interface Props {
   t: TFunc;
   onUnlock: () => void;
   onReset: () => void;
+  unavailable?: boolean;
 }
 
 function Metric({ label, value }: { label: string; value: string }) {
@@ -39,7 +40,7 @@ function Metric({ label, value }: { label: string; value: string }) {
   );
 }
 
-export default function PreviewPanel({ data, lang, t, onUnlock, onReset }: Props) {
+export default function PreviewPanel({ data, lang, t, onUnlock, onReset, unavailable = false }: Props) {
   const c = data.company;
   const h = data.headline;
   const band = data.score.band;
@@ -127,13 +128,14 @@ export default function PreviewPanel({ data, lang, t, onUnlock, onReset }: Props
           </div>
 
           <div className="preview-actions">
-            <button type="button" className="btn btn-primary btn-lg" onClick={onUnlock}>
-              <Lock size={15} /> {t("preview.unlockCta")}
+            <button type="button" className="btn btn-primary btn-lg" onClick={onUnlock} disabled={unavailable}>
+              <Lock size={15} /> {unavailable ? t("preview.unavailableCta") : t("preview.unlockCta")}
             </button>
             <button type="button" className="btn btn-ghost" onClick={onReset}>
               <RefreshCw size={14} /> {t("preview.newSearch")}
             </button>
           </div>
+          {unavailable && <p className="preview-unavailable-note">{t("preview.unavailableNote")}</p>}
         </article>
 
         <div className="locked-block">

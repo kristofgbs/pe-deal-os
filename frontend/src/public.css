@@ -965,3 +965,6 @@
   .rep-table { min-width: 0; font-size: 11px; }
   .rep-downloads .btn { display: none; }
 }
+
+.preview-unavailable-note { margin-top: 10px; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.site .pricing-unavailable-note { margin: 20px auto 0; max-width: 620px; text-align: center; font-size: 13px; line-height: 1.5; color: var(--muted); }
