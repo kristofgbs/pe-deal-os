@@ -410,6 +410,12 @@ def fulfill_report_order(order_id: str) -> None:
 
 
 def _start_report_fulfilment(order_id: str) -> None:
+    # Serverless hosts freeze the process right after the response returns, so
+    # background threads never finish there. Set PRAES_SYNC_FULFILMENT=1 to run
+    # generation inline before responding (still stored and served normally).
+    if config.flag("PRAES_SYNC_FULFILMENT", "false"):
+        fulfill_report_order(order_id)
+        return
     threading.Thread(target=fulfill_report_order, args=(order_id,), name=f"report-{order_id[:8]}", daemon=True).start()
 
 
@@ -435,6 +441,20 @@ def mock_pay_report(order_id: str) -> Dict[str, Any]:
         "report_url": f"/report/{order['access_token']}?checkout=success",
         "message": "Simulated test checkout — no payment was taken.",
     }
+
+
+def _run_first_radar_digest(subscription_id: int) -> None:
+    """Serverless has no background scheduler: run the first digest inline."""
+    if not config.flag("PRAES_SYNC_FULFILMENT", "false"):
+        return
+    try:
+        import radar
+
+        sub = db.get_radar_subscription(subscription_id)
+        if sub and sub.get("status") == "active":
+            radar.run_for_subscription(sub)
+    except Exception as exc:
+        db.audit_log(actor="billing", action="radar_error", sensitivity="public", details={"subscription_id": subscription_id, "error": str(exc)[:300]})
 
 
 def mock_pay_radar(subscription_id: int) -> Dict[str, Any]:
@@ -463,9 +483,10 @@ def mock_pay_radar(subscription_id: int) -> Dict[str, Any]:
         mailer.send_email(sub["email"], tpl["subject"], tpl["html"], tpl["text"], kind="radar_welcome")
     except Exception as exc:
         db.audit_log(actor="billing", action="email_error", sensitivity="public", details={"subscription_id": subscription_id, "kind": "radar_welcome", "error": str(exc)[:300]})
+    _run_first_radar_digest(subscription_id)
     return {
         "ok": True, "mode": "mock", "status": "active",
-        "message": "Simulated test checkout — no payment was taken. The first radar digest is drafted and runs within a minute (mock emails are draft-only).",
+        "message": "Simulated test checkout — no payment was taken. The first digest is drafted immediately (mock emails are draft-only).",
     }
 
 
@@ -592,6 +613,7 @@ def _handle_checkout_completed(obj: Dict[str, Any]) -> str:
             mailer.send_email(sub["email"], tpl["subject"], tpl["html"], tpl["text"], kind="radar_welcome")
         except Exception as exc:
             db.audit_log(actor="webhook", action="email_error", sensitivity="public", details={"subscription_id": sub_id, "kind": "radar_welcome", "error": str(exc)[:300]})
+        _run_first_radar_digest(sub_id)
         return "radar_activated"
     return "ignored_checkout_kind"
 

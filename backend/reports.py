@@ -1015,7 +1015,7 @@ def build_radar_xlsx(matches: List[Dict[str, Any]], meta: Dict[str, Any]) -> byt
     ws.title = "Summary"
     lang = "en" if meta.get("lang") == "en" else "nl"
     T = _pdf_labels(lang)
-    r = _xl_title(ws, "Praes — Wekelijkse Sector-Radar" if lang == "nl" else "Praes — Weekly Sector Radar",
+    r = _xl_title(ws, "Praes — Wekelijkse Sector Screening" if lang == "nl" else "Praes — Weekly Sector Screening",
                   f"{T['generated']} {_fmt_date(meta.get('generated_at'))}", 6)
     rows = [
         ("Abonnement" if lang == "nl" else "Subscription", meta.get("company_name") or "—"),

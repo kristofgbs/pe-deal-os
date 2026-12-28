@@ -132,7 +132,7 @@ def main() -> int:
     url = f"http://127.0.0.1:{port}"
     rule = "─" * 52
     print()
-    print(f"  PRAES  ·  KMO Overname-Radar")
+    print(f"  PRAES  ·  M&A-screening")
     print(f"  {rule}")
     print(f"  Open         {url}{'   (port 8000 was busy)' if port != 8000 else ''}")
     if code:

@@ -195,52 +195,52 @@ def radar_digest_email(sub: Dict[str, Any], matches: List[Dict[str, Any]], expor
     company = sub.get("company_name") or ""
     n = len(matches)
     if lang == "nl":
-        subject = f"Wekelijkse Sector-Radar: {n} nieuwe match{'es' if n == 1 else ''}" + (f" — {company}" if company else "")
+        subject = f"Wekelijkse Sector Screening: {n} nieuwe match{'es' if n == 1 else ''}" + (f" — {company}" if company else "")
         lines = [
             f"{m.get('name')} — score {m.get('score')}/100 ({m.get('latest_year') or 'N/A'}), {m.get('red_flag_count', 0)} rode vlag{'gen' if m.get('red_flag_count', 0) != 1 else ''}"
             for m in matches[:8]
         ]
         body = (
-            _p(f"Deze week vond de radar <b>{n}</b> nieuwe KMO{'s' if n != 1 else ''} die aan je criteria voldoen en die je eerder nog niet ontving.")
+            _p(f"Deze week vonden we <b>{n}</b> nieuw{'e' if n != 1 else ''} bedr{'ijven' if n != 1 else 'ijf'} die aan je criteria voldoen en die je eerder nog niet ontving.")
             + (_ul(lines) if lines else _p("Geen nieuwe matches deze week. Zodra er een bedrijf bijkomt dat aan je filters voldoet, staat het in de volgende editie."))
             + _p("De volledige rangschikking (tot 25 bedrijven, met cijfers en vlaggen) staat in het Excel-bestand.")
             + _btn(export_url, "Download de Excel")
             + _p('<span style="color:#64625c;font-size:13px;">Je kan je abonnement maandelijks opzeggen via de facturatieportaal-link in je Stripe-receipt of door op deze mail te antwoorden.</span>')
         )
-        text = f"Wekelijkse Sector-Radar: {n} nieuwe matches.\nExcel: {export_url}\n{_legal_footer(lang)}"
+        text = f"Wekelijkse Sector Screening: {n} nieuwe matches.\nExcel: {export_url}\n{_legal_footer(lang)}"
     else:
-        subject = f"Weekly Sector Radar: {n} new match{'es' if n != 1 else ''}" + (f" — {company}" if company else "")
+        subject = f"Weekly Sector Screening: {n} new match{'es' if n != 1 else ''}" + (f" — {company}" if company else "")
         lines = [
             f"{m.get('name')} — score {m.get('score')}/100 ({m.get('latest_year') or 'N/A'}), {m.get('red_flag_count', 0)} red flag{'s' if m.get('red_flag_count', 0) != 1 else ''}"
             for m in matches[:8]
         ]
         body = (
-            _p(f"This week the radar found <b>{n}</b> new SME{'s' if n != 1 else ''} matching your criteria that you have not received before.")
+            _p(f"This week we found <b>{n}</b> new compan{'ies' if n != 1 else 'y'} matching your criteria that you have not received before.")
             + (_ul(lines) if lines else _p("No new matches this week. As soon as a company matches your filters, it will be in the next edition."))
             + _p("The full ranking (up to 25 companies, with figures and flags) is in the Excel file.")
             + _btn(export_url, "Download the Excel")
             + _p('<span style="color:#64625c;font-size:13px;">Cancel monthly via the billing portal link in your Stripe receipt or by replying to this email.</span>')
         )
-        text = f"Weekly Sector Radar: {n} new matches.\nExcel: {export_url}\n{_legal_footer(lang)}"
-    html = _layout(lang, "Wekelijkse Sector-Radar · €49/mnd" if lang == "nl" else "Weekly Sector Radar · €49/mo", subject, body)
+        text = f"Weekly Sector Screening: {n} new matches.\nExcel: {export_url}\n{_legal_footer(lang)}"
+    html = _layout(lang, "Wekelijkse Sector Screening · €49/mnd" if lang == "nl" else "Weekly Sector Screening · €49/mo", subject, body)
     return {"subject": subject, "html": html, "text": text}
 
 
 def radar_welcome_email(sub: Dict[str, Any]) -> Dict[str, str]:
     lang = "en" if sub.get("lang") == "en" else "nl"
     if lang == "nl":
-        subject = "Je Wekelijkse Sector-Radar is actief"
+        subject = "Je Wekelijkse Sector Screening is actief"
         body = (
-            _p("Je abonnement is actief. Vanaf nu scant de radar elke week de Belgische KBO/NBB-data op jouw criteria en ontvang je een overzicht met nieuwe matches en een Excel-bestand.")
+            _p("Je abonnement is actief. Vanaf nu screenen we elke week de Belgische KBO/NBB-data op jouw criteria en ontvang je een overzicht met nieuwe matches en een Excel-bestand.")
             + _p("Je eerste editie volgt binnen enkele minuten. Je ontvangt elk bedrijf maximaal één keer.")
         )
     else:
-        subject = "Your Weekly Sector Radar is active"
+        subject = "Your Weekly Sector Screening is active"
         body = (
-            _p("Your subscription is active. Every week the radar scans Belgian KBO/NBB data against your criteria and sends you a digest with new matches and an Excel file.")
+            _p("Your subscription is active. Every week we screen Belgian KBO/NBB data against your criteria and send you a digest with new matches and an Excel file.")
             + _p("Your first edition follows within minutes. Each company is sent to you at most once.")
         )
-    html = _layout(lang, "Wekelijkse Sector-Radar · €49/mnd" if lang == "nl" else "Weekly Sector Radar · €49/mo", subject, body)
+    html = _layout(lang, "Wekelijkse Sector Screening · €49/mnd" if lang == "nl" else "Weekly Sector Screening · €49/mo", subject, body)
     text = f"{subject}\n{_legal_footer(lang)}"
     return {"subject": subject, "html": html, "text": text}
 
@@ -254,7 +254,7 @@ def custom_inquiry_emails(inq: Dict[str, Any]) -> List[Dict[str, Any]]:
         if lang == "nl":
             subject = f"Nieuwe maatwerk-aanvraag ({inq.get('firm') or inq.get('name')})"
             body = (
-                _p("Er is een nieuwe aanvraag voor de Maatwerk Deal-Radar (€299/mnd) binnengekomen.")
+                _p("Er is een nieuwe aanvraag voor Maatwerk Screening (€299/mnd) binnengekomen.")
                 + _ul([
                     f"Naam: {inq.get('name')}",
                     f"Firma: {inq.get('firm') or '—'}",
@@ -264,9 +264,9 @@ def custom_inquiry_emails(inq: Dict[str, Any]) -> List[Dict[str, Any]]:
                 + _p("Neem binnen 24 uur contact op voor een kennismaking.")
             )
         else:
-            subject = f"New custom radar inquiry ({inq.get('firm') or inq.get('name')})"
+            subject = f"New custom screening inquiry ({inq.get('firm') or inq.get('name')})"
             body = (
-                _p("A new Custom Deal Radar inquiry (€299/mo) has arrived.")
+                _p("A new Custom Screening inquiry (€299/mo) has arrived.")
                 + _ul([
                     f"Name: {inq.get('name')}",
                     f"Firm: {inq.get('firm') or '—'}",
@@ -275,14 +275,14 @@ def custom_inquiry_emails(inq: Dict[str, Any]) -> List[Dict[str, Any]]:
                 ])
                 + _p("Follow up within 24 hours to schedule an intake.")
             )
-        out.append({"to": owner, "subject": subject, "html": _layout(lang, "Maatwerk Deal-Radar · €299/mnd", subject, body), "text": subject + "\n" + str(inq.get("criteria_text")), "kind": "owner_custom_inquiry"})
+        out.append({"to": owner, "subject": subject, "html": _layout(lang, "Maatwerk Screening · €299/mnd", subject, body), "text": subject + "\n" + str(inq.get("criteria_text")), "kind": "owner_custom_inquiry"})
     if lang == "nl":
-        subject = "We hebben je aanvraag voor de Maatwerk Deal-Radar ontvangen"
+        subject = "We hebben je aanvraag voor Maatwerk Screening ontvangen"
         body = _p(f"Beste {_esc(inq.get('name'))}, bedankt voor je aanvraag. We nemen binnen één werkdag contact op om je criteria, outreach-draft en wekelijkse review af te stemmen.")
     else:
-        subject = "We received your Custom Deal Radar inquiry"
+        subject = "We received your Custom Screening inquiry"
         body = _p(f"Dear {_esc(inq.get('name'))}, thank you for your inquiry. We will contact you within one business day to align on your criteria, outreach drafts and weekly review.")
-    out.append({"to": inq.get("email"), "subject": subject, "html": _layout(lang, "Maatwerk Deal-Radar · €299/mnd" if lang == "nl" else "Custom Deal Radar · €299/mo", subject, body), "text": subject, "kind": "custom_inquiry_confirmation"})
+    out.append({"to": inq.get("email"), "subject": subject, "html": _layout(lang, "Maatwerk Screening · €299/mnd" if lang == "nl" else "Custom Screening · €299/mo", subject, body), "text": subject, "kind": "custom_inquiry_confirmation"})
     return out
 
 
@@ -296,10 +296,10 @@ def owner_alert_email(subject: str, lines: List[str], lang: str = "nl") -> Optio
 
 def billing_portal_email(to: str, url: str, lang: str = "nl") -> Dict[str, str]:
     if lang == "nl":
-        subject = "Je facturatieportaal voor de Wekelijkse Sector-Radar"
+        subject = "Je facturatieportaal voor de Wekelijkse Sector Screening"
         body = _p("Via onderstaande beveiligde link kan je je abonnement beheren, facturen downloaden of opzeggen.") + _btn(url, "Open facturatieportaal")
     else:
-        subject = "Your billing portal for the Weekly Sector Radar"
+        subject = "Your billing portal for the Weekly Sector Screening"
         body = _p("Use the secure link below to manage your subscription, download invoices or cancel.") + _btn(url, "Open billing portal")
     return {"to": to, "subject": subject, "html": _layout(lang, "Facturatie" if lang == "nl" else "Billing", subject, body), "text": f"{subject}: {url}", "kind": "billing_portal"}
 

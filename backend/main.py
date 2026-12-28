@@ -53,15 +53,18 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     """Startup: init DB + seed + scheduler. Shutdown: stop scheduler."""
     db.init_db()
     seed.seed()
-    orchestrator.start_scheduler()
+    run_scheduler = not config.flag("PRAES_DISABLE_SCHEDULER", "false")
+    if run_scheduler:
+        orchestrator.start_scheduler()
     try:
         yield
     finally:
-        orchestrator.stop_scheduler()
+        if run_scheduler:
+            orchestrator.stop_scheduler()
 
 
 app = FastAPI(
-    title="Praes — KMO Overname-Radar",
+    title="Praes — M&A-screening voor Belgische bedrijven",
     description="Praes: public Belgian SME acquisition radar (public data only) plus the private deal workspace.",
     version="2.0.0",
     lifespan=lifespan,
@@ -698,7 +701,7 @@ def stats() -> Dict[str, Any]:
 
 
 # =========================================================================== #
-# PUBLIC KMO OVERNAME-RADAR API (no workspace login required)
+# PUBLIC PRAES M&A SCREENING API (no workspace login required)
 # =========================================================================== #
 PUBLIC_MEDIA_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 PUBLIC_MEDIA_PDF = "application/pdf"
@@ -1141,7 +1144,7 @@ else:
             "<!doctype html><meta charset='utf-8'><title>Praes</title>"
             "<body style='font-family:\"Helvetica Neue\",Helvetica,Arial,sans-serif;background:#f2f0ea;color:#141618;padding:48px;line-height:1.6'>"
             "<h1 style='font-weight:700;letter-spacing:-0.04em'>Praes</h1>"
-            "<p style='color:#8a1c24;font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;margin:0 0 14px'>KMO Overname-Radar</p>"
+            "<p style='color:#8a1c24;font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;margin:0 0 14px'>M&amp;A-screening</p>"
             "<p>The web interface has not been built yet.</p>"
             "<p>Run <code>./start.sh</code> (macOS/Linux) or <code>start.bat</code> (Windows), "
             "or run <code>cd frontend &amp;&amp; npm install &amp;&amp; npm run build</code> and reload.</p>"

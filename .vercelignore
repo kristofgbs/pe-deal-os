@@ -1,0 +1,12 @@
+.env
+.env.*
+.logs
+backend/.venv
+backend/data
+backend/pe_os.db*
+backend/__pycache__
+backend/.pytest_cache
+frontend/node_modules
+docs
+samples
+.git

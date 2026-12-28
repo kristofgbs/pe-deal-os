@@ -27,10 +27,10 @@ function titleFor(path: string, lang: Lang): string {
   if (path.startsWith("/report/")) return nl ? "IC-dossier — Praes" : "IC dossier — Praes";
   if (path.startsWith("/legal/privacy")) return nl ? "Privacyverklaring — Praes" : "Privacy policy — Praes";
   if (path.startsWith("/legal/terms")) return nl ? "Algemene voorwaarden — Praes" : "Terms of service — Praes";
-  if (path.startsWith("/radar")) return nl ? "Wekelijkse Sector-Radar — Praes" : "Weekly Sector Radar — Praes";
+  if (path.startsWith("/radar")) return "Sector Intelligence — Praes";
   return nl
-    ? "Praes — Belgische KMO's screenen in tien seconden"
-    : "Praes — Screen Belgian SMEs in ten seconds";
+    ? "Praes — Belgische bedrijven screenen in tien seconden"
+    : "Praes — Screen Belgian companies in ten seconds";
 }
 
 function Root() {

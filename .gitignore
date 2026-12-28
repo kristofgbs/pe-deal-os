@@ -26,3 +26,8 @@ frontend/node_modules/
 
 # OS
 .DS_Store
+
+# Vercel local link
+.vercel/
+.vercel
+.env*

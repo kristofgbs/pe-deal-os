@@ -147,7 +147,7 @@ export default function App() {
         <div className="header-right">
           <div className={`mock-badge ${mockMode ? "" : "live"}`}>
             <span className="dot"></span>
-            {mockMode ? "Mock mode · zero keys" : "Live models"}
+            {mockMode ? "Demo mode" : "Live"}
           </div>
           {pendingCount > 0 && (
             <button

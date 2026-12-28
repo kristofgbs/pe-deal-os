@@ -1,6 +1,6 @@
 <div align="center">
-  <img src="docs/social-preview.png" alt="Praes — KMO Overname-Radar" width="100%" />
-  <h3>Praes — the KMO Overname-Radar and a private deal workspace in one system.</h3>
+  <img src="docs/social-preview.png" alt="Praes — M&A-screening" width="100%" />
+  <h3>Praes — Belgian M&amp;A screening and a private deal workspace in one system.</h3>
   <p>
     <img alt="tests" src="https://img.shields.io/badge/tests-50%20passing-15803d?style=flat-square" />
     <img alt="API routes" src="https://img.shields.io/badge/API%20routes-35-2563eb?style=flat-square" />
@@ -9,7 +9,7 @@
     <img alt="mock mode" src="https://img.shields.io/badge/mock%20mode-zero%20keys%20needed-b45309?style=flat-square" />
   </p>
   <p>
-    <a href="#public-product-praes-radar"><b>Public product</b></a> &nbsp;·&nbsp;
+    <a href="#public-product-praes"><b>Public product</b></a> &nbsp;·&nbsp;
     <a href="#quick-start"><b>Quick start</b></a> &nbsp;·&nbsp;
     <a href="#built-to-be-trusted"><b>Guardrails</b></a> &nbsp;·&nbsp;
     <a href="#verify"><b>Verify</b></a> &nbsp;·&nbsp;
@@ -20,17 +20,17 @@
 
 One FastAPI process serves two surfaces from the same SQLite database and design system:
 
-1. **Praes Radar / KMO Overname-Radar** (`/`) — a public, monetisable product for Belgian SMEs. Free KBO/BCE preview → €29 IC dossier (PDF + Excel) → €49/month weekly sector radar → €299/month custom radar. Dutch and English, Stripe Checkout, Resend/SMTP email.
+1. **Praes** (`/`) — a public, monetisable product for Belgian companies. Free KBO/BCE preview → €29 IC dossier (PDF + Excel) → €49/month weekly sector screening → €299/month custom screening. Dutch and English, Stripe Checkout, Resend/SMTP email.
 2. **Praes workspace** (`/workspace`) — the private deal workspace: sourcing, due diligence, IC memo + red-team, portfolio KPI checks, behind a 3-tier model router that **never sends confidential data to the cheap tier**. Every side-effecting action waits for a human approval.
 
 **One command, Python only, zero API keys.** SQLite, local document store, deterministic mock data, access-code login. The web interface ships prebuilt in `frontend/dist` and is served by the backend.
 
-## Public product: Praes Radar
+## Public product: Praes
 
 | Surface | Route | Access |
 |---|---|---|
-| Storefront (NL/EN) | `/` | Public — hero KBO lookup, free preview, pricing, custom-radar form |
-| Weekly Sector Radar | `/radar` | Public — plan details + subscription checkout |
+| Storefront (NL/EN) | `/` | Public — hero KBO lookup, free preview, pricing, custom screening form |
+| Weekly Sector Screening | `/radar` | Public — plan details + subscription checkout |
 | IC report | `/report/{token}` | Private link per order — polling while generating, 10-section dossier, PDF/Excel, print view |
 | Legal | `/legal/privacy`, `/legal/terms` | Public |
 | Private workspace | `/workspace` | `APP_PASSWORD` access code |
@@ -40,15 +40,15 @@ One FastAPI process serves two surfaces from the same SQLite database and design
 |---|---|---|
 | Free preview | €0 | Company identity, latest-year headline figures, Acquisition Fit Score (total + band), first red flag. Locked sections are visibly blurred and never sent by the API. |
 | IC dossier | €29 one-time | 10-section investment-committee dossier: summary, thesis, financial commentary, score breakdown, 3-year analysis, all red flags, red-team critique, diligence questions + checklist, valuation points, PDF + Excel (5 tabs). |
-| Weekly Sector Radar | €49/month | Weekly scan of chosen sectors and region, new candidates only, email digest + Excel export. |
-| Maatwerk Radar | €299/month | Inquiry form → lead stored and emailed to `OWNER_NOTIFY_EMAIL`; personal follow-up. |
+| Weekly Sector Screening | €49/month | Weekly screening of chosen sectors and region, new candidates only, email digest + Excel export. |
+| Custom Screening | €299/month | Inquiry form → lead stored and emailed to `OWNER_NOTIFY_EMAIL`; personal follow-up. |
 
 ### How it works
 
 1. **Preview** — enter a KBO/BCE number (mod-97 validated client and server side). The backend fetches the company from the configured provider, computes the score and red flags in deterministic Python (`scoring.py`), and returns only the free slice.
 2. **Checkout** — the browser sends the enterprise number, email, language and waiver flag only. The server resolves the Stripe Price ID from `.env`; the client never sends an amount. In mock mode a clearly labelled "Simuleer betaling (mock)" step runs instead.
 3. **Generation** — after payment (Stripe webhook or mock-pay) a background job fetches up to 3 financial years, computes metrics and scores, generates grounded prose through the model router (template prose in mock mode, labelled as mock), and writes `report.pdf` + `report.xlsx` to `backend/data/reports/<order_id>/` (or `/data/reports` in Docker).
-4. **Delivery** — the report page polls `/api/public/reports/{token}`, then shows the dossier, downloads and print button. The weekly radar runs through the orchestrator job `weekly_sector_radar`, sending each subscriber only companies they have not received before.
+4. **Delivery** — the report page polls `/api/public/reports/{token}`, then shows the dossier, downloads and print button. The weekly screening runs through the orchestrator job `weekly_sector_radar`, sending each subscriber only companies they have not received before.
 
 ### Guardrails specific to the public product
 
@@ -91,7 +91,7 @@ start.bat
 The script sets up a virtual environment once, starts **one** server on `http://127.0.0.1:8000` (next free port if busy), opens your browser, and prints the **access code**:
 
 ```text
-  PRAES  ·  KMO Overname-Radar
+  PRAES  ·  M&A-screening
   ────────────────────────────────────────────────────
   Open         http://127.0.0.1:8000
   Access code  ABC123        (stored in .env; edit APP_PASSWORD to change)

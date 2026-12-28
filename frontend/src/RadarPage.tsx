@@ -35,8 +35,8 @@ export default function RadarPage({ lang, setLang }: Props) {
           </h1>
           <p className="hero-lead">
             {nl
-              ? "De radar scant openbare KBO/BCE- en NBB-gegevens op jouw sectoren en regio. Je ontvangt enkel nieuwe kandidaten met Acquisition Fit Score en rode vlaggen — nooit hetzelfde bedrijf twee keer."
-              : "The radar scans public KBO/BCE and NBB data for your sectors and region. You receive only new candidates with an Acquisition Fit Score and red flags — never the same company twice."}
+              ? "We screenen openbare KBO/BCE- en NBB-gegevens op jouw sectoren en regio. Je ontvangt enkel nieuwe kandidaten met Acquisition Fit Score en rode vlaggen — nooit hetzelfde bedrijf twee keer."
+              : "We screen public KBO/BCE and NBB data for your sectors and region. You receive only new candidates with an Acquisition Fit Score and red flags — never the same company twice."}
           </p>
         </div>
       </section>
@@ -89,7 +89,7 @@ export default function RadarPage({ lang, setLang }: Props) {
           <div className="radar-form-card">
             <div className="pm-eyebrow">{t("modal.radar.eyebrow")}</div>
             <h2 className="serif">
-              {nl ? "Start je radar" : "Start your radar"}
+              {nl ? "Start je screening" : "Start your screening"}
             </h2>
             <div className="radar-price-line">
               <span className="serif">€{price}</span>
