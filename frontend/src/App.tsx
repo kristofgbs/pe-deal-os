@@ -5,6 +5,7 @@ import ChatTab from "./components/ChatTab";
 import ApprovalTab from "./components/ApprovalTab";
 import OpsAuditTab from "./components/OpsAuditTab";
 import LoginScreen from "./components/LoginScreen";
+import BrandMark from "./Brand";
 import { api } from "./api";
 import type { Deal } from "./types";
 
@@ -114,7 +115,12 @@ export default function App() {
   }, [drawerDeal, closeDrawer]);
 
   if (auth.loading) {
-    return <div className="login-splash">PE Deal OS</div>;
+    return (
+      <div className="login-splash">
+        <BrandMark size={44} inverted />
+        <span>Praes</span>
+      </div>
+    );
   }
 
   if (auth.required && !auth.authed) {
@@ -132,10 +138,10 @@ export default function App() {
     <div className="app">
       <header className="app-header">
         <div className="brand">
-          <div className="brand-mark">PE</div>
+          <BrandMark className="brand-mark" size={36} inverted />
           <div>
-            <div className="brand-text">PE Deal OS</div>
-            <div className="brand-sub">One system, six layers</div>
+            <div className="brand-text">Praes</div>
+            <div className="brand-sub">Deal workspace</div>
           </div>
         </div>
         <div className="header-right">

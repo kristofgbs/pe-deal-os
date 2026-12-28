@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PE Deal OS — one-command start (macOS / Linux).
+# Praes — one-command start (macOS / Linux).
 # Needs Python 3.11+ only. Node.js is used only to rebuild the bundled web interface.
 set -e
 

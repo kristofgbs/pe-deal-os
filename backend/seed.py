@@ -313,7 +313,7 @@ def seed() -> None:
                 "welcome a short introductory call to learn more about the business and its "
                 "owners.\n\n"
                 "Would you be open to a 20-minute call next week?\n\n"
-                "Kind regards,\nPE Deal OS"
+                "Kind regards,\nPraes"
             ),
         },
         reasoning=(

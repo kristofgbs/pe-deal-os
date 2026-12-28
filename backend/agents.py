@@ -322,7 +322,7 @@ def run_sourcing(deal_id: Optional[int] = None) -> Dict[str, Any]:
                     f"We are exploring a potential investment in {t['name']} and would welcome "
                     f"a short introductory call to learn more about the business and its owners.\n\n"
                     f"Would you be open to a 20-minute call next week?\n\n"
-                    f"Kind regards,\nPE Deal OS"
+                    f"Kind regards,\nPraes"
                 ),
                 deal_id=deal_id_new,
                 agent_name="sourcing",
@@ -678,7 +678,7 @@ def run_ops(deal_id: Optional[int] = None) -> Dict[str, Any]:
                     f"({alert['variance_pct']:+.1f}%).\n\n"
                     f"Could we schedule a short call this week to walk through the variance "
                     f"and agree on next steps?\n\n"
-                    f"Kind regards,\nPE Deal OS"
+                    f"Kind regards,\nPraes"
                 ),
                 deal_id=alert["deal_id"],
                 agent_name="ops",
@@ -718,7 +718,7 @@ def run_ops(deal_id: Optional[int] = None) -> Dict[str, Any]:
 
 
 # =========================================================================== #
-# 5. Public Overname-Radar report — grounded prose only (data_classification=public)
+# 5. Public Praes radar report — grounded prose only (data_classification=public)
 # =========================================================================== #
 _PUBLIC_REPORT_FIELDS = (
     "executive_summary",

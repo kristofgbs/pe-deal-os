@@ -1,4 +1,4 @@
-"""Report payloads and downloadable artefacts for the public KMO Overname-Radar.
+"""Report payloads and downloadable artefacts for Praes.
 
 - build_report_payload : deterministic scoring + validated LLM prose → stored JSON
 - build_xlsx_report    : 5-tab institutional Excel workbook (openpyxl)
@@ -279,7 +279,7 @@ def _xl_style_header(ws, row: int, ncols: int, fill: str = INK) -> None:
 def _xl_title(ws, title: str, subtitle: str = "", ncols: int = 8) -> int:
     from openpyxl.styles import Font
 
-    ws.cell(row=1, column=1, value=title).font = Font(name="Arial", bold=True, size=16, color=INK)
+    ws.cell(row=1, column=1, value=title).font = Font(name="Arial", bold=True, size=14, color=INK)
     if subtitle:
         ws.cell(row=2, column=1, value=subtitle).font = Font(name="Arial", size=9, color=MUTED, italic=True)
     return 4
@@ -367,7 +367,7 @@ def build_xlsx_report(payload: Dict[str, Any]) -> bytes:
     # ---------------- Tab 1: Overview & Score ---------------- #
     ws = wb.active
     ws.title = "Overview & Score"
-    r = _xl_title(ws, "KMO Overname-Radar — IC one-pager",
+    r = _xl_title(ws, "Praes — IC one-pager",
                   f"{company.get('name')} · KBO {company.get('formatted_number')} · {T['generated']} {_fmt_date(payload.get('generated_at'))}" + (f" · {T['mock_note']}" if payload.get("mock_mode") else ""), 8)
     identity = [
         (T["name"], company.get("name")),
@@ -650,7 +650,7 @@ def _build_pdf_reportlab(payload: Dict[str, Any]) -> bytes:
     base = getSampleStyleSheet()
     body = ParagraphStyle("body", parent=base["BodyText"], fontName="Helvetica", fontSize=8.8, leading=12.4, textColor=ink, alignment=TA_LEFT, spaceAfter=4)
     small = ParagraphStyle("small", parent=body, fontSize=7.2, leading=9.6, textColor=muted)
-    h1 = ParagraphStyle("h1", parent=body, fontName="Helvetica-Bold", fontSize=22, leading=25, textColor=ink, spaceAfter=2)
+    h1 = ParagraphStyle("h1", parent=body, fontName="Helvetica-Bold", fontSize=19, leading=22, textColor=ink, spaceAfter=2)
     h2 = ParagraphStyle("h2", parent=body, fontName="Helvetica-Bold", fontSize=12.5, leading=15, textColor=ink, spaceBefore=10, spaceAfter=5)
     eyebrow = ParagraphStyle("eyebrow", parent=body, fontName="Helvetica-Bold", fontSize=7.2, leading=9, textColor=brass, spaceAfter=3)
     bullet = ParagraphStyle("bullet", parent=body, leftIndent=10, bulletIndent=1, spaceAfter=2.5)
@@ -668,9 +668,19 @@ def _build_pdf_reportlab(payload: Dict[str, Any]) -> bytes:
         canvas.rect(0, h - 52, w, 52, stroke=0, fill=1)
         canvas.setFillColor(brass_light)
         canvas.rect(0, h - 54, w, 2, stroke=0, fill=1)
-        canvas.setFillColor(colors.white)
+        # Praes mark: bone field, geometric P, oxblood seal square
+        bx, by, bs = 16 * mm, h - 37, 18.0
+        u = bs / 64.0
+        canvas.setFillColor(colors.HexColor("#F6F4EF"))
+        canvas.rect(bx, by, bs, bs, stroke=0, fill=1)
+        canvas.setFillColor(ink)
+        for rx, ry, rw, rh in ((12, 12, 9, 41), (21, 12, 17, 9), (29, 21, 9, 17), (21, 29, 17, 9)):
+            canvas.rect(bx + rx * u, by + (64 - ry - rh) * u, rw * u, rh * u, stroke=0, fill=1)
+        canvas.setFillColor(brass)
+        canvas.rect(bx + 43 * u, by + 43 * u, 9 * u, 9 * u, stroke=0, fill=1)
+        canvas.setFillColor(colors.HexColor("#F6F4EF"))
         canvas.setFont("Helvetica-Bold", 13)
-        canvas.drawString(16 * mm, h - 33, "KMO Overname-Radar")
+        canvas.drawString(bx + bs + 8, h - 32.5, "Praes")
         canvas.setFont("Helvetica", 7)
         canvas.setFillColor(colors.HexColor("#B8B2A5"))
         canvas.drawRightString(w - 16 * mm, h - 31, f"{T['eyebrow']}  ·  {esc(company.get('formatted_number') or '')}")
@@ -681,7 +691,7 @@ def _build_pdf_reportlab(payload: Dict[str, Any]) -> bytes:
         canvas.setFont("Helvetica", 6.6)
         canvas.setFillColor(muted)
         legal = config.legal_info()
-        left = legal.get("company_legal_name") or "KMO Overname-Radar"
+        left = legal.get("company_legal_name") or "Praes"
         canvas.drawString(16 * mm, 10 * mm, f"© {date.today().year} {left} · {T['sources']}: KBO/BCE · NBB")
         canvas.drawCentredString(w / 2, 10 * mm, "Geen beleggingsadvies — publieke bronnen" if lang == "nl" else "Not investment advice — public sources")
         canvas.drawRightString(w - 16 * mm, 10 * mm, f"{T['page']} {doc.page}")
@@ -691,7 +701,7 @@ def _build_pdf_reportlab(payload: Dict[str, Any]) -> bytes:
     doc = SimpleDocTemplate(
         buf, pagesize=A4,
         leftMargin=16 * mm, rightMargin=16 * mm, topMargin=64, bottomMargin=20 * mm,
-        title=f"KMO Overname-Radar — {company.get('name')}", author="KMO Overname-Radar",
+        title=f"Praes — {company.get('name')}", author="Praes",
     )
     story: List[Any] = []
     content_width = A4[0] - 32 * mm
@@ -710,13 +720,13 @@ def _build_pdf_reportlab(payload: Dict[str, Any]) -> bytes:
     # score banner
     band_txt = _band_label(score.get("band", ""), lang)
     score_left = Paragraph(
-        f'<font name="Helvetica-Bold" size="30" color="#F6F4EF">{score.get("total")}</font>'
+        f'<font name="Helvetica-Bold" size="26" color="#F6F4EF">{score.get("total")}</font>'
         f'<font name="Helvetica" size="9" color="#B8B2A5"> /100</font><br/>'
         f'<font name="Helvetica-Bold" size="7" color="#B8B2A5">{esc(T["score"]).upper()}</font>',
         ParagraphStyle("sl", parent=body, leading=30, alignment=1),
     )
     score_right = Paragraph(
-        f'<font name="Helvetica-Bold" size="14" color="#0E0F10">{esc(payload.get("verdict_label") or "")}</font><br/>'
+        f'<font name="Helvetica-Bold" size="12.5" color="#0E0F10">{esc(payload.get("verdict_label") or "")}</font><br/>'
         f'<font name="Helvetica" size="8" color="#64625C">{esc(band_txt)} · {esc(T["mock_note"]) if payload.get("mock_mode") else esc(company.get("data_source") or "")}</font><br/>'
         f'<font name="Helvetica" size="7" color="#64625C">{esc(T["generated"])} {esc(_fmt_date(payload.get("generated_at")))} · Order {esc(payload.get("order_id"))}</font>',
         ParagraphStyle("sr", parent=body, leading=16),
@@ -958,15 +968,15 @@ def _build_pdf_weasyprint(payload: Dict[str, Any]) -> bytes:
     html = f"""<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><style>
       @page {{ size: A4; margin: 22mm 16mm 18mm 16mm; }}
       body {{ font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #141618; font-size: 9.5pt; line-height: 1.5; }}
-      h1 {{ font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; letter-spacing: -0.04em; font-size: 23pt; margin: 0 0 2mm; }}
-      h2 {{ font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; letter-spacing: -0.03em; font-size: 13pt; margin: 6mm 0 2mm; border-bottom: 0.4pt solid #D8D4CA; padding-bottom: 1mm; }}
+      h1 {{ font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; letter-spacing: -0.035em; font-size: 18pt; margin: 0 0 2mm; }}
+      h2 {{ font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; letter-spacing: -0.025em; font-size: 11.5pt; margin: 5mm 0 2mm; border-bottom: 0.4pt solid #D8D4CA; padding-bottom: 1mm; }}
       .eyebrow {{ color: #8A1C24; font-size: 7pt; letter-spacing: .14em; text-transform: uppercase; font-weight: bold; }}
       .meta, .small {{ color: #64625C; font-size: 8pt; }}
       .banner {{ display: flex; background: #F4F2EC; border: 0.5pt solid #D8D4CA; margin: 4mm 0; }}
-      .score {{ background: #0E0F10; color: #F6F4EF; padding: 4mm 6mm; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: bold; letter-spacing: -0.04em; font-size: 26pt; }}
+      .score {{ background: #0E0F10; color: #F6F4EF; padding: 4mm 6mm; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: bold; letter-spacing: -0.035em; font-size: 21pt; }}
       .score small {{ color: #B8B2A5; font-family: Helvetica, Arial, sans-serif; font-weight: normal; letter-spacing: 0; font-size: 8pt; }}
       .banner .txt {{ padding: 3mm 5mm; }}
-      .banner .txt b {{ font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: bold; letter-spacing: -0.02em; font-size: 14pt; }}
+      .banner .txt b {{ font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: bold; letter-spacing: -0.02em; font-size: 12pt; }}
       table {{ width: 100%; border-collapse: collapse; margin: 2mm 0 3mm; }}
       th {{ background: #0E0F10; color: #fff; text-align: left; padding: 1.5mm 2mm; font-size: 7.5pt; }}
       td {{ padding: 1.4mm 2mm; border-bottom: 0.35pt solid #D8D4CA; font-size: 8.5pt; }}
@@ -1005,7 +1015,7 @@ def build_radar_xlsx(matches: List[Dict[str, Any]], meta: Dict[str, Any]) -> byt
     ws.title = "Summary"
     lang = "en" if meta.get("lang") == "en" else "nl"
     T = _pdf_labels(lang)
-    r = _xl_title(ws, "KMO Overname-Radar — Wekelijkse Sector-Radar" if lang == "nl" else "KMO Overname-Radar — Weekly Sector Radar",
+    r = _xl_title(ws, "Praes — Wekelijkse Sector-Radar" if lang == "nl" else "Praes — Weekly Sector Radar",
                   f"{T['generated']} {_fmt_date(meta.get('generated_at'))}", 6)
     rows = [
         ("Abonnement" if lang == "nl" else "Subscription", meta.get("company_name") or "—"),

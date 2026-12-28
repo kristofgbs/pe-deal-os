@@ -124,7 +124,7 @@ export default function ChatTab() {
               )}
             </div>
             <div className="chat-meta">
-              <span>{m.role === "user" ? "You" : "PE Deal OS"}</span>
+              <span>{m.role === "user" ? "You" : "Praes"}</span>
               {m.role === "assistant" && m.tier_label && (
                 <>
                   <span className="tier-chip">MODEL TIER · {m.tier_label}</span>

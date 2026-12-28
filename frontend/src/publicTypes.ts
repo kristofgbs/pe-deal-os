@@ -1,5 +1,5 @@
 /**
- * Types for the public KMO Overname-Radar API.
+ * Types for the public Praes radar API.
  * Mirrors backend/main.py + keyboard fields of scoring/reports payloads.
  */
 

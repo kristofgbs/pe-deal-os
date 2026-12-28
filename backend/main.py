@@ -1,4 +1,4 @@
-"""Backend API — FastAPI. CORS + all REST endpoints for the PE Deal OS."""
+"""Backend API — FastAPI. CORS + all REST endpoints for Praes."""
 
 from __future__ import annotations
 
@@ -61,8 +61,8 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(
-    title="KMO Overname-Radar — PE Deal OS",
-    description="Public Belgian SME acquisition radar (public data only) + internal PE Deal OS workspace.",
+    title="Praes — KMO Overname-Radar",
+    description="Praes: public Belgian SME acquisition radar (public data only) plus the private deal workspace.",
     version="2.0.0",
     lifespan=lifespan,
 )
@@ -90,7 +90,7 @@ def _is_authenticated(request: Request) -> bool:
 
 # When APP_PASSWORD is set, every internal API route (except /api/public/*, the
 # auth endpoints and /health) and the docs require the signed session cookie.
-# The public KMO Overname-Radar API is always reachable without a workspace login.
+# The public Praes radar API is always reachable without a workspace login.
 @app.middleware("http")
 async def require_login(request: Request, call_next):
     if _app_password():
@@ -174,7 +174,7 @@ def dashboard() -> Dict[str, Any]:
             "SELECT stage, COUNT(*) AS c FROM deals GROUP BY stage ORDER BY stage"
         ).fetchall()
     pipeline = [{"stage": r["stage"], "count": r["c"]} for r in rows]
-    # Commercial overview of the public Overname-Radar (shown in the workspace).
+    # Commercial overview of the public Praes radar (shown in the workspace).
     return {"stats": stats, "pipeline": pipeline, "business": db.public_business_stats()}
 
 
@@ -1006,7 +1006,7 @@ def _download_report_file(access_token: str, kind: str) -> FileResponse:
         raise HTTPException(status_code=404, detail="file not available")
     snap = order.get("company_snapshot") or {}
     safe_name = re.sub(r"[^A-Za-z0-9]+", "_", str(snap.get("name") or order.get("enterprise_number") or "rapport")).strip("_")[:60] or "rapport"
-    filename = f"KMO-Overname-Radar_{safe_name}.{'pdf' if kind == 'pdf' else 'xlsx'}"
+    filename = f"Praes_{safe_name}.{'pdf' if kind == 'pdf' else 'xlsx'}"
     media = PUBLIC_MEDIA_PDF if kind == "pdf" else PUBLIC_MEDIA_XLSX
     return FileResponse(path, media_type=media, filename=filename, headers={"Cache-Control": "no-store"})
 
@@ -1038,7 +1038,7 @@ def public_radar_export(token: str) -> FileResponse:
     if not path:
         raise HTTPException(status_code=404, detail="export not found")
     return FileResponse(
-        path, media_type=PUBLIC_MEDIA_XLSX, filename="KMO-Overname-Radar_weekly_radar.xlsx",
+        path, media_type=PUBLIC_MEDIA_XLSX, filename="Praes_weekly_radar.xlsx",
         headers={"Cache-Control": "no-store"},
     )
 
@@ -1138,9 +1138,10 @@ else:
     @app.get("/", include_in_schema=False)
     def ui_not_built() -> Response:
         return Response(
-            "<!doctype html><meta charset='utf-8'><title>KMO Overname-Radar</title>"
+            "<!doctype html><meta charset='utf-8'><title>Praes</title>"
             "<body style='font-family:\"Helvetica Neue\",Helvetica,Arial,sans-serif;background:#f2f0ea;color:#141618;padding:48px;line-height:1.6'>"
-            "<h1 style='font-weight:700;letter-spacing:-0.04em'>KMO Overname-Radar</h1>"
+            "<h1 style='font-weight:700;letter-spacing:-0.04em'>Praes</h1>"
+            "<p style='color:#8a1c24;font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;margin:0 0 14px'>KMO Overname-Radar</p>"
             "<p>The web interface has not been built yet.</p>"
             "<p>Run <code>./start.sh</code> (macOS/Linux) or <code>start.bat</code> (Windows), "
             "or run <code>cd frontend &amp;&amp; npm install &amp;&amp; npm run build</code> and reload.</p>"

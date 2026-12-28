@@ -159,7 +159,7 @@ const NL: Record<string, string> = {
   "custom.sending": "Verzenden…",
   "custom.note": "€299 per maand, exclusief btw. Geen verplichting tot afname.",
 
-  "footer.tagline": "Belgische KMO Overname-Radar",
+  "footer.tagline": "KMO Overname-Radar",
   "footer.disclaimer":
     "Analytische briefing op basis van uitsluitend openbare Belgische ondernemings- en jaarrekeninggegevens (KBO/BCE, NBB). Geen juridisch, fiscaal, financieel of beleggingsadvies. Cijfers zijn historisch; verifieer altijd in due diligence.",
   "footer.product": "Product",
@@ -178,7 +178,7 @@ const NL: Record<string, string> = {
   "portal.sent": "Als dit e-mailadres aan een abonnement gekoppeld is, ontvang je een beveiligde beheerlink.",
   "portal.back": "Terug",
 
-  "foot.copyright": "KMO Overname-Radar",
+  "foot.copyright": "Praes",
 };
 
 const EN: Record<string, string> = {
@@ -359,7 +359,7 @@ const EN: Record<string, string> = {
   "portal.sent": "If this email is linked to a subscription, you will receive a secure management link.",
   "portal.back": "Back",
 
-  "foot.copyright": "KMO Overname-Radar",
+  "foot.copyright": "Praes",
 };
 
 const DICTS: Record<Lang, Record<string, string>> = { nl: NL, en: EN };

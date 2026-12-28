@@ -1,4 +1,4 @@
-# Caddy reverse proxy for KMO Overname-Radar.
+# Caddy reverse proxy for Praes.
 # Automatic HTTPS via Let's Encrypt. Replace {$DOMAIN} or set DOMAIN in .env.
 {$DOMAIN} {
 	encode zstd gzip

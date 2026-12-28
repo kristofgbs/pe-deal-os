@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 96" role="img" aria-label="Praes">
+  <g transform="translate(16 16)">
+    <rect width="64" height="64" fill="#0e0f10"/>
+    <path fill-rule="evenodd" clip-rule="evenodd" d="M12 12H38V38H21V53H12V12ZM21 21H29V29H21V21Z" fill="#f6f4ef"/>
+    <rect x="43" y="12" width="9" height="9" fill="#8a1c24"/>
+  </g>
+  <text x="100" y="65" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="52" font-weight="700" letter-spacing="-2.6" fill="#0e0f10">Praes</text>
+</svg>

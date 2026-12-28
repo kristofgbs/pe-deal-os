@@ -1,5 +1,5 @@
 /**
- * Shared TypeScript types for the PE Deal OS frontend.
+ * Shared TypeScript types for the Praes frontend.
  * Mirrors the backend SQLite schema and API contracts.
  */
 
@@ -183,7 +183,7 @@ export interface DashboardStats {
   model_cost_usd: number;
 }
 
-/** Public KMO Overname-Radar activity, surfaced in the workspace dashboard. */
+/** Public Praes radar activity, surfaced in the workspace dashboard. */
 export interface PublicBusinessStats {
   report_orders: number;
   paid_reports: number;

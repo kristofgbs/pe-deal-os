@@ -198,7 +198,7 @@ CREATE INDEX IF NOT EXISTS idx_audit_logs_deal ON audit_logs(deal_id);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_ts ON audit_logs(ts);
 
 -- ========================================================================== --
--- Public KMO Overname-Radar tables (the 9 tables above stay untouched)
+-- Public Praes radar tables (the 9 tables above stay untouched)
 -- ========================================================================== --
 CREATE TABLE IF NOT EXISTS public_company_cache (
     enterprise_number TEXT PRIMARY KEY,
@@ -1244,7 +1244,7 @@ def dashboard_stats() -> Dict[str, Any]:
 
 
 # =========================================================================== #
-# Public KMO Overname-Radar data access
+# Public Praes radar data access
 # =========================================================================== #
 def _utcnow_iso() -> str:
     return datetime.now(timezone.utc).isoformat()

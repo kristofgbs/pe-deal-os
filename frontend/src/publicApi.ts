@@ -1,5 +1,5 @@
 /**
- * Fetch helpers for the public KMO Overname-Radar API.
+ * Fetch helpers for the public Praes radar API.
  * Uses the same /api base as the workspace; never sends prices or amounts.
  */
 

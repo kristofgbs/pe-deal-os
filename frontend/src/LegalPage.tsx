@@ -35,7 +35,7 @@ export default function LegalPage({ kind, lang, setLang }: Props) {
       <section className="legal-page">
         <div className="site-container legal-container">
           <a className="back-link" href="/" onClick={spaClick("/")}>
-            <ChevronLeft size={15} /> KMO Overname-Radar
+            <ChevronLeft size={15} /> Praes
           </a>
           <div className="overline"><span className="rule" /> {t(kind === "privacy" ? "footer.privacy" : "footer.terms")}</div>
           <h1 className="serif legal-title">{doc.title}</h1>

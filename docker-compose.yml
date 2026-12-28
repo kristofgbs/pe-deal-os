@@ -1,4 +1,4 @@
-# KMO Overname-Radar — single-server deployment behind Caddy (HTTPS + webhook proxy).
+# Praes — single-server deployment behind Caddy (HTTPS + webhook proxy).
 #
 # Usage on a fresh VPS (Docker + Compose installed):
 #   cp .env.example .env && nano .env          # set APP_ENV=production and your keys

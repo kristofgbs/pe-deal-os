@@ -702,7 +702,7 @@ export default function ReportPage({ token, lang, setLang }: Props) {
       <header className="rep-topbar no-print">
         <div className="rep-topbar-inner">
           <a className="rep-back" href="/" onClick={spaClick("/")}>
-            <ChevronLeft size={16} /> KMO Overname-Radar
+            <ChevronLeft size={16} /> Praes
           </a>
           <div className="rep-topbar-actions">
             {report && (

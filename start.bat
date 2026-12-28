@@ -1,5 +1,5 @@
 @echo off
-:: PE Deal OS — one-command start (Windows). Needs Python 3.11+ only.
+:: Praes — one-command start (Windows). Needs Python 3.11+ only.
 setlocal
 cd /d "%~dp0"
 

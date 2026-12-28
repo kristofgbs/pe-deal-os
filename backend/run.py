@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Start PE Deal OS: one server, one URL.
+"""Start Praes: one server, one URL.
 
 - loads the repo-root .env (copied from .env.example on first run)
 - generates a random access code if APP_PASSWORD is still empty
@@ -100,7 +100,7 @@ def _open_when_ready(url: str, port: int, timeout: float = 20.0) -> None:
 
 def main() -> int:
     if sys.version_info < (3, 11):
-        print("PE Deal OS needs Python 3.11 or newer.")
+        print("Praes needs Python 3.11 or newer.")
         return 1
 
     # Line-buffered output: the banner must appear immediately, even when piped.
@@ -132,7 +132,7 @@ def main() -> int:
     url = f"http://127.0.0.1:{port}"
     rule = "─" * 52
     print()
-    print(f"  PE DEAL OS  ·  One system, six layers")
+    print(f"  PRAES  ·  KMO Overname-Radar")
     print(f"  {rule}")
     print(f"  Open         {url}{'   (port 8000 was busy)' if port != 8000 else ''}")
     if code:
@@ -159,7 +159,7 @@ def main() -> int:
         print(f"\n  Could not start the server on port {port}: {exc}")
         print("  Close the program that is using the port and run the start script again.")
         return 1
-    print("\n  Stopped PE Deal OS.")
+    print("\n  Stopped Praes.")
     return 0
 
 

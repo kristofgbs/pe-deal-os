@@ -1,5 +1,5 @@
 /**
- * API client for the PE Deal OS backend.
+ * API client for the Praes backend.
  * All calls go through the Vite dev proxy (/api -> http://127.0.0.1:8000).
  */
 

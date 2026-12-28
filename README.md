@@ -1,6 +1,6 @@
 <div align="center">
-  <img src="docs/social-preview.png" alt="PE Deal OS — One system, six layers" width="100%" />
-  <h3>PE Deal OS — the engine behind KMO Overname-Radar and a private PE workspace.</h3>
+  <img src="docs/social-preview.png" alt="Praes — KMO Overname-Radar" width="100%" />
+  <h3>Praes — the KMO Overname-Radar and a private deal workspace in one system.</h3>
   <p>
     <img alt="tests" src="https://img.shields.io/badge/tests-50%20passing-15803d?style=flat-square" />
     <img alt="API routes" src="https://img.shields.io/badge/API%20routes-35-2563eb?style=flat-square" />
@@ -9,7 +9,7 @@
     <img alt="mock mode" src="https://img.shields.io/badge/mock%20mode-zero%20keys%20needed-b45309?style=flat-square" />
   </p>
   <p>
-    <a href="#public-product-kmo-overname-radar"><b>Public product</b></a> &nbsp;·&nbsp;
+    <a href="#public-product-praes-radar"><b>Public product</b></a> &nbsp;·&nbsp;
     <a href="#quick-start"><b>Quick start</b></a> &nbsp;·&nbsp;
     <a href="#built-to-be-trusted"><b>Guardrails</b></a> &nbsp;·&nbsp;
     <a href="#verify"><b>Verify</b></a> &nbsp;·&nbsp;
@@ -20,12 +20,12 @@
 
 One FastAPI process serves two surfaces from the same SQLite database and design system:
 
-1. **KMO Overname-Radar** (`/`) — a public, monetisable product for Belgian SMEs. Free KBO/BCE preview → €29 IC dossier (PDF + Excel) → €49/month weekly sector radar → €299/month custom radar. Dutch and English, Stripe Checkout, Resend/SMTP email.
-2. **PE Deal OS workspace** (`/workspace`) — the private PE operating system: sourcing, due diligence, IC memo + red-team, portfolio KPI checks, behind a 3-tier model router that **never sends confidential data to the cheap tier**. Every side-effecting action waits for a human approval.
+1. **Praes Radar / KMO Overname-Radar** (`/`) — a public, monetisable product for Belgian SMEs. Free KBO/BCE preview → €29 IC dossier (PDF + Excel) → €49/month weekly sector radar → €299/month custom radar. Dutch and English, Stripe Checkout, Resend/SMTP email.
+2. **Praes workspace** (`/workspace`) — the private deal workspace: sourcing, due diligence, IC memo + red-team, portfolio KPI checks, behind a 3-tier model router that **never sends confidential data to the cheap tier**. Every side-effecting action waits for a human approval.
 
 **One command, Python only, zero API keys.** SQLite, local document store, deterministic mock data, access-code login. The web interface ships prebuilt in `frontend/dist` and is served by the backend.
 
-## Public product: KMO Overname-Radar
+## Public product: Praes Radar
 
 | Surface | Route | Access |
 |---|---|---|
@@ -91,7 +91,7 @@ start.bat
 The script sets up a virtual environment once, starts **one** server on `http://127.0.0.1:8000` (next free port if busy), opens your browser, and prints the **access code**:
 
 ```text
-  PE DEAL OS  ·  One system, six layers
+  PRAES  ·  KMO Overname-Radar
   ────────────────────────────────────────────────────
   Open         http://127.0.0.1:8000
   Access code  ABC123        (stored in .env; edit APP_PASSWORD to change)
@@ -255,7 +255,7 @@ POST /api/public/webhooks/stripe
 
 ## Private workspace
 
-The workspace at `/workspace` is the original PE Deal OS, unchanged in behaviour and protected by `APP_PASSWORD` when set. Its dashboard also shows live storefront figures (report revenue, paid/ready dossiers, radar MRR, custom-radar leads) from the same database. It uses the same design language as the storefront.
+The workspace at `/workspace` is the private Praes deal workspace, protected by `APP_PASSWORD` when set. Its dashboard also shows live storefront figures (report revenue, paid/ready dossiers, radar MRR, custom-radar leads) from the same database. It uses the same design language as the storefront.
 
 | Dashboard | Deal drawer |
 |:---:|:---:|
@@ -264,11 +264,11 @@ The workspace at `/workspace` is the original PE Deal OS, unchanged in behaviour
 | **Grounded chat** | **Approval inbox** |
 | [![Chat](docs/screenshots/chat.png)](docs/screenshots/chat.png) | [![Approvals](docs/screenshots/approvals.png)](docs/screenshots/approvals.png) |
 | *Data-room answers with `[file#chunk]` citations and the EU-tier badge* | *Outreach and follow-up emails wait for a human decision* |
-| **Draft only in mock mode** | **Agent runs + audit trail** |
-| [![Approved action](docs/screenshots/approval-approved.png)](docs/screenshots/approval-approved.png) | [![Ops and audit](docs/screenshots/ops-audit.png)](docs/screenshots/ops-audit.png) |
-| *Approved actions say "Draft only — no email sent" until a real provider is connected* | *Orchestrator runs, model tier per call, read-only audit log* |
+| **Agent runs + audit trail** | **Sign-in** |
+| [![Ops and audit](docs/screenshots/ops-audit.png)](docs/screenshots/ops-audit.png) | [![Sign-in](docs/screenshots/login.png)](docs/screenshots/login.png) |
+| *Orchestrator runs, model tier per call, read-only audit log* | *Private workspace, one access code* |
 
-<sub>Also in `docs/screenshots/`: [sign-in screen](docs/screenshots/login.png) · [deal overview](docs/screenshots/deal-overview.png) · [portfolio KPIs](docs/screenshots/ops-kpis.png) · [error state](docs/screenshots/error-state.png). All screenshots are the real app with fictional data.</sub>
+<sub>All screenshots are the real app with fictional data.</sub>
 
 ### Demo in one flow
 
@@ -296,7 +296,7 @@ A 7-minute script with exact clicks and a Q&A cheat sheet is in **[PRESENTATION.
 - **Reports** are PDF (ReportLab; WeasyPrint used when installed) and Excel with 5 tabs. The score, red flags and metrics are deterministic Python; only the narrative prose comes from the model tier (template prose in mock mode).
 - **Document search** in the workspace is keyword + TF-IDF ranking, not semantic embeddings. Scanned PDFs are not OCR'd.
 - **Single-process SQLite** with a background scheduler thread; agents run sequentially. Built for a pilot or small production deployment, not multi-tenant scale. SQLite and generated reports are stored unencrypted on disk — use disk encryption and the backup recipe in DEPLOY.md.
-- **Legal pages ship with placeholders** (`privacy@yourdomain.be`, `KMO Overname-Radar`, etc.) configured via `COMPANY_LEGAL_NAME`, `COMPANY_VAT`, `COMPANY_ADDRESS` and `SUPPORT_EMAIL`. Have them reviewed before going live; the €29 report asks for an explicit instant-delivery waiver because the digital dossier is delivered immediately.
+- **Legal pages ship with placeholders** (`privacy@yourdomain.be`, `Praes`, etc.) configured via `COMPANY_LEGAL_NAME`, `COMPANY_VAT`, `COMPANY_ADDRESS` and `SUPPORT_EMAIL`. Have them reviewed before going live; the €29 report asks for an explicit instant-delivery waiver because the digital dossier is delivered immediately.
 - **Built with AI pair-programming** (Dec 2026), reviewed end-to-end in a real browser.
 
 ### Before going live

@@ -1,4 +1,4 @@
-"""Transactional email for the KMO Overname-Radar.
+"""Transactional email for Praes.
 
 Providers: mock (default — previews are written to audit_logs as "Draft only — not sent"),
 resend (HTTPS API) and smtp (TLS). In mock mode nothing is ever claimed to be sent.
@@ -50,12 +50,15 @@ def _layout(lang: str, eyebrow: str, title: str, body_html: str) -> str:
 <body style="margin:0;padding:0;background:#f2f0ea;font-family:{sans};color:#141618;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f2f0ea;padding:32px 12px;"><tr><td align="center">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#fbfaf7;border:1px solid #d8d4ca;">
-  <tr><td style="background:#0e0f10;padding:26px 32px;">
-    <div style="font-family:{sans};font-size:21px;font-weight:700;letter-spacing:-0.03em;color:#f6f4ef;">KMO Overname-Radar</div>
-    <div style="font-size:9.5px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:rgba(246,244,239,.55);margin-top:7px;">{_esc(eyebrow)}</div>
+  <tr><td style="background:#0e0f10;padding:24px 32px;">
+    <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;"><tr>
+      <td width="34" height="34" bgcolor="#f6f4ef" align="center" valign="middle" style="width:34px;height:34px;background:#f6f4ef;color:#0e0f10;font-family:{sans};font-size:19px;font-weight:700;line-height:34px;text-align:center;">P</td>
+      <td style="padding-left:12px;vertical-align:middle;"><div style="font-family:{sans};font-size:22px;font-weight:700;letter-spacing:-0.035em;line-height:1;color:#f6f4ef;">Praes</div></td>
+    </tr></table>
+    <div style="font-size:9.5px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:rgba(246,244,239,.55);margin-top:14px;">{_esc(eyebrow)}</div>
   </td></tr>
   <tr><td style="padding:34px 32px 16px;">
-    <h1 style="margin:0 0 18px;font-family:{sans};font-weight:700;font-size:26px;line-height:1.12;letter-spacing:-0.035em;color:#0e0f10;">{_esc(title)}</h1>
+    <h1 style="margin:0 0 18px;font-family:{sans};font-weight:700;font-size:22px;line-height:1.15;letter-spacing:-0.03em;color:#0e0f10;">{_esc(title)}</h1>
     {body_html}
   </td></tr>
   <tr><td style="padding:20px 32px 28px;">
@@ -69,7 +72,7 @@ def _layout(lang: str, eyebrow: str, title: str, body_html: str) -> str:
 
 
 def _p(text: str) -> str:
-    return f'<p style="margin:0 0 15px;font-size:15px;line-height:1.65;color:#3d3d3a;">{text}</p>'
+    return f'<p style="margin:0 0 15px;font-size:14px;line-height:1.66;color:#3d3d3a;">{text}</p>'
 
 
 def _btn(url: str, label: str) -> str:

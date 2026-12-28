@@ -35,7 +35,7 @@ AGENT_REGISTRY = {
     "dd": agents.run_dd,
     "ic": agents.run_ic,
     "ops": agents.run_ops,
-    # Public Overname-Radar: processes due weekly sector-radar subscriptions.
+    # Public Praes radar: processes due weekly sector-radar subscriptions.
     "weekly_sector_radar": radar.run_weekly_radar,
 }
 

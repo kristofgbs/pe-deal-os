@@ -581,7 +581,7 @@ export default function DashboardTab({
         <div className="section">
           <div className="section-head">
             <div>
-              <div className="section-title">KMO Overname-Radar</div>
+              <div className="section-title">Praes Radar</div>
               <div className="section-sub">
                 Public storefront · paid dossiers, radar subscriptions and custom leads
               </div>

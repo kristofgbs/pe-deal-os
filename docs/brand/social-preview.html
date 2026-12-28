@@ -2,97 +2,50 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>PE Deal OS — social preview</title>
+<title>Praes — social preview</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { width: 1280px; height: 640px; overflow: hidden; background: #ffffff; }
+  html, body { width: 1280px; height: 640px; overflow: hidden; background: #0e0f10; }
   .canvas {
-    position: relative;
-    width: 1280px;
-    height: 640px;
-    overflow: hidden;
-    background:
-      radial-gradient(720px 460px at 86% 6%, rgba(37, 74, 110, .55), transparent 68%),
-      radial-gradient(560px 420px at 4% 98%, rgba(154, 120, 54, .16), transparent 68%),
-      #0a1b2a;
-    color: #f4efe4;
-    font-family: "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    position: relative; width: 1280px; height: 640px; overflow: hidden;
+    background: #0e0f10; color: #f6f4ef;
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
-  .frame-outer { position: absolute; inset: 26px; border: 1px solid rgba(201, 168, 104, .55); }
-  .frame-inner { position: absolute; inset: 34px; border: 1px solid rgba(244, 239, 228, .07); }
-  .dot { position: absolute; width: 6px; height: 6px; background: #c9a868; transform: rotate(45deg); }
-  .tl { top: 23px; left: 23px; } .tr { top: 23px; right: 23px; }
-  .bl { bottom: 23px; left: 23px; } .br { bottom: 23px; right: 23px; }
-
-  .left {
-    position: absolute;
-    left: 92px; top: 0; bottom: 0;
-    width: 548px;
-    display: flex; flex-direction: column; justify-content: center;
-    padding-bottom: 6px;
-  }
-  .eyebrow {
-    font-size: 12.5px; font-weight: 600; letter-spacing: .42em; text-transform: uppercase;
-    color: #d4b678;
-  }
-  h1 {
-    margin-top: 26px;
-    font-family: "Baskerville", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
-    font-weight: 400;
-    font-size: 88px;
-    line-height: .98;
-    letter-spacing: -1px;
-    color: #f6f1e6;
-  }
-  h1 em { font-style: italic; color: #d9c290; letter-spacing: -0.5px; }
-  .rule { width: 92px; height: 1px; background: rgba(201, 168, 104, .8); margin: 30px 0 22px; }
-  .sub {
-    font-family: "Baskerville", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
-    font-size: 28px; line-height: 1.3; color: #d5d0c3;
-  }
-  .foot {
-    margin-top: 34px;
-    font-size: 10.5px; font-weight: 600; letter-spacing: .26em; text-transform: uppercase;
-    color: rgba(244, 239, 228, .48);
-    line-height: 1.9;
-  }
-
-  .right { position: absolute; left: 692px; top: 0; bottom: 0; width: 520px; display: flex; flex-direction: column; justify-content: center; }
-  .plate {
-    border: 1px solid rgba(201, 168, 104, .62);
-    padding: 9px;
-    background: rgba(244, 239, 228, .04);
-  }
-  .plate img { display: block; width: 100%; height: auto; }
-  .caption {
-    margin-top: 16px;
-    text-align: center;
-    font-size: 10px; font-weight: 600; letter-spacing: .3em; text-transform: uppercase;
-    color: rgba(244, 239, 228, .42);
-  }
+  .frame { position: absolute; inset: 40px; border: 1px solid rgba(246, 244, 239, 0.14); }
+  .inner { position: absolute; inset: 40px; padding: 64px 72px; display: flex; flex-direction: column; justify-content: space-between; }
+  .top { display: flex; align-items: center; gap: 18px; }
+  .mark { width: 64px; height: 64px; flex-shrink: 0; }
+  .wordmark { font-size: 42px; font-weight: 700; letter-spacing: -0.04em; line-height: 1; }
+  .kicker { margin-top: 7px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: rgba(246, 244, 239, 0.5); }
+  h1 { max-width: 900px; font-size: 68px; font-weight: 700; line-height: 1.02; letter-spacing: -0.045em; }
+  h1 span { color: #c43a44; }
+  .bottom { display: flex; align-items: flex-end; justify-content: space-between; gap: 40px; }
+  .lead { max-width: 560px; font-size: 19px; line-height: 1.5; color: rgba(246, 244, 239, 0.62); }
+  .meta { font-size: 10px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; color: rgba(246, 244, 239, 0.38); text-align: right; line-height: 1.9; }
 </style>
 </head>
 <body>
-  <div class="canvas" id="canvas">
-    <div class="frame-outer"></div>
-    <div class="frame-inner"></div>
-    <div class="dot tl"></div><div class="dot tr"></div><div class="dot bl"></div><div class="dot br"></div>
-
-    <div class="left">
-      <div class="eyebrow">Private Equity Operating System</div>
-      <h1>One system,<br /><em>six layers.</em></h1>
-      <div class="rule"></div>
-      <div class="sub">From first look to portfolio ops —<br />with human approval on every side effect.</div>
-      <div class="foot">Sourcing · Due diligence · IC memo &amp; red-team<br />Portfolio KPI monitoring</div>
-    </div>
-
-    <div class="right">
-      <div class="plate">
-        <img src="../screenshots/dashboard.png" alt="" />
+<div class="canvas">
+  <div class="frame"></div>
+  <div class="inner">
+    <div class="top">
+      <svg class="mark" viewBox="0 0 64 64" aria-hidden="true">
+        <rect width="64" height="64" fill="#f6f4ef"/>
+        <path fill-rule="evenodd" clip-rule="evenodd" d="M12 12H38V38H21V53H12V12ZM21 21H29V29H21V21Z" fill="#0e0f10"/>
+        <rect x="43" y="12" width="9" height="9" fill="#8a1c24"/>
+      </svg>
+      <div>
+        <div class="wordmark">Praes</div>
+        <div class="kicker">KMO Overname-Radar</div>
       </div>
-      <div class="caption">The workspace · mock mode</div>
+    </div>
+    <h1>Screen Belgian SMEs<br/>in ten seconds<span>.</span></h1>
+    <div class="bottom">
+      <p class="lead">Open KBO/BCE- en NBB-cijfers. Acquisition Fit Score, red flags en een volledig IC-dossier.</p>
+      <div class="meta">KBO/BCE · NBB<br/>€29 per dossier</div>
     </div>
   </div>
+</div>
 </body>
 </html>

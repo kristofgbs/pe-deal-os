@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, type FormEvent } from "react";
 import { api } from "../api";
+import BrandMark from "../Brand";
 
 interface Props {
   onSuccess: () => void;
@@ -38,7 +39,10 @@ export default function LoginScreen({ onSuccess }: Props) {
     <div className="login">
       <div className="login-shell">
         <section className="login-intro">
-          <div className="login-brand">PE Deal OS · Private workspace</div>
+          <div className="login-brand">
+            <BrandMark size={28} inverted />
+            <span>Praes · Private workspace</span>
+          </div>
           <h1 className="login-statement">One system for every layer of the deal.</h1>
           <div className="login-note">Sourcing · Screening · Due diligence · IC · Portfolio</div>
         </section>

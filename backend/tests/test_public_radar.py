@@ -1,4 +1,4 @@
-"""Tests for the public KMO Overname-Radar (review-hardened, real artefacts)."""
+"""Tests for the public Praes radar (review-hardened, real artefacts)."""
 
 import hashlib
 import hmac

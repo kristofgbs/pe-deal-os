@@ -22,7 +22,7 @@ TABLES = [
     "contacts",
     "deals",
     "companies",
-    # public KMO Overname-Radar tables
+    # public Praes radar tables
     "public_company_cache",
     "report_orders",
     "radar_subscriptions",

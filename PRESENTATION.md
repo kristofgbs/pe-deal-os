@@ -1,4 +1,4 @@
-# PE Deal OS — 7-minute demo script
+# Praes — 7-minute demo script
 
 **One line:** one system, six layers — sourcing to portfolio operations for Belgian SMEs,
 with a hard privacy boundary and human approval on every side effect.

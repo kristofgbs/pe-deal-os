@@ -1,4 +1,4 @@
-"""Central configuration for the public KMO Overname-Radar + the internal PE workspace.
+"""Central configuration for the public Praes radar + the internal deal workspace.
 
 Everything is read from environment variables at call time, so `.env`, tests and
 Docker overrides all behave predictably. No secrets are ever hardcoded here.

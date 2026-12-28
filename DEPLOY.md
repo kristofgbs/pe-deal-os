@@ -1,4 +1,4 @@
-# Deploying KMO Overname-Radar
+# Deploying Praes
 
 One small server, two containers:
 

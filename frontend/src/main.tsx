@@ -23,14 +23,14 @@ function initialLang(): Lang {
 
 function titleFor(path: string, lang: Lang): string {
   const nl = lang === "nl";
-  if (path.startsWith("/workspace")) return nl ? "Portaal — KMO Overname-Radar" : "Workspace — KMO Overname-Radar";
-  if (path.startsWith("/report/")) return nl ? "IC-dossier — KMO Overname-Radar" : "IC dossier — KMO Overname-Radar";
-  if (path.startsWith("/legal/privacy")) return nl ? "Privacyverklaring — KMO Overname-Radar" : "Privacy policy — KMO Overname-Radar";
-  if (path.startsWith("/legal/terms")) return nl ? "Algemene voorwaarden — KMO Overname-Radar" : "Terms of service — KMO Overname-Radar";
-  if (path.startsWith("/radar")) return nl ? "Wekelijkse Sector-Radar — KMO Overname-Radar" : "Weekly Sector Radar — KMO Overname-Radar";
+  if (path.startsWith("/workspace")) return nl ? "Portaal — Praes" : "Workspace — Praes";
+  if (path.startsWith("/report/")) return nl ? "IC-dossier — Praes" : "IC dossier — Praes";
+  if (path.startsWith("/legal/privacy")) return nl ? "Privacyverklaring — Praes" : "Privacy policy — Praes";
+  if (path.startsWith("/legal/terms")) return nl ? "Algemene voorwaarden — Praes" : "Terms of service — Praes";
+  if (path.startsWith("/radar")) return nl ? "Wekelijkse Sector-Radar — Praes" : "Weekly Sector Radar — Praes";
   return nl
-    ? "KMO Overname-Radar — Belgische KMO's screenen in tien seconden"
-    : "KMO Overname-Radar — Screen Belgian SMEs in ten seconds";
+    ? "Praes — Belgische KMO's screenen in tien seconden"
+    : "Praes — Screen Belgian SMEs in ten seconds";
 }
 
 function Root() {

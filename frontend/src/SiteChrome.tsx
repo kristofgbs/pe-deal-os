@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from "react";
 import { navigate, spaClick } from "./publicApi";
+import BrandMark from "./Brand";
 import type { TFunc } from "./i18n";
 import type { Lang, PublicConfig } from "./publicTypes";
 
@@ -44,12 +45,12 @@ function goSection(id: string) {
   }
 }
 
-export function Brand({ t, onClick }: { t: TFunc; onClick?: () => void }) {
+export function Brand({ t, onClick, inverted = false }: { t: TFunc; onClick?: () => void; inverted?: boolean }) {
   return (
     <a className="site-brand" href="/" onClick={(e) => { e.preventDefault(); if (onClick) onClick(); else navigate("/"); }}>
-      <span className="site-brand-mark serif" aria-hidden="true">R</span>
+      <BrandMark className="site-brand-mark" size={36} inverted={inverted} />
       <span className="site-brand-copy">
-        <span className="site-brand-name serif">KMO Overname-Radar</span>
+        <span className="site-brand-name serif">Praes</span>
         <span className="site-brand-sub">{t("footer.tagline")}</span>
       </span>
     </a>
@@ -100,14 +101,14 @@ interface FooterProps {
 export function SiteFooter({ t, config }: FooterProps) {
   const legal = config?.legal;
   const support = legal?.support_email || "";
-  const operator = legal?.company_legal_name || "KMO Overname-Radar";
+  const operator = legal?.company_legal_name || "Praes";
   const year = new Date().getFullYear();
   return (
     <footer className="site-footer">
       <div className="site-container">
         <div className="footer-grid">
           <div className="footer-brand">
-            <Brand t={t} />
+            <Brand t={t} inverted />
             <p className="footer-disclaimer">{t("footer.disclaimer")}</p>
           </div>
           <div className="footer-col">
@@ -144,7 +145,7 @@ export function SiteFooter({ t, config }: FooterProps) {
         </div>
         <div className="footer-bottom">
           <span>© {year} {operator}. {t("footer.rights")}</span>
-          <span className="footer-lang">KMO Overname-Radar · KBO/BCE · NBB</span>
+          <span className="footer-lang">Praes · KBO/BCE · NBB</span>
         </div>
       </div>
     </footer>
