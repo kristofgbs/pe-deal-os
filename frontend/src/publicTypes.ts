@@ -236,6 +236,7 @@ export interface ReportLLM {
   _model_tier?: string;
   _model?: string;
   _mock_mode?: boolean;
+  _writer?: string;
 }
 
 export interface FullReport {

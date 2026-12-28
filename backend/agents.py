@@ -1037,6 +1037,31 @@ def generate_public_ic_report(
     still fails the grounding check after one retry raises RuntimeError.
     """
     lang = "en" if lang == "en" else "nl"
+    if config.public_report_writer() == "deterministic":
+        report = _mock_public_report(company, metrics, red_flags, lang)
+        issues = scoring.validate_report_grounding(report, company, metrics, red_flags, lang)
+        if issues:
+            audit_log(
+                actor="public-radar-report",
+                action="public_report_rejected",
+                sensitivity="public",
+                details={"enterprise_number": company.get("enterprise_number"), "issues": issues[:10], "lang": lang, "writer": "deterministic"},
+            )
+            raise RuntimeError(
+                "Deterministic public report failed grounding validation: " + "; ".join(issues[:5])
+            )
+        report["_model_tier"] = "deterministic"
+        report["_model"] = "rules-only"
+        report["_mock_mode"] = False
+        report["_policy_fallback"] = None
+        report["_writer"] = "deterministic"
+        audit_log(
+            actor="public-radar-report",
+            action="public_report_written",
+            sensitivity="public",
+            details={"enterprise_number": company.get("enterprise_number"), "writer": "deterministic", "lang": lang},
+        )
+        return report
     mock_hint = json.dumps(_mock_public_report(company, metrics, red_flags, lang), ensure_ascii=False)
     base_prompt = _public_report_prompt(company, metrics, red_flags, lang)
 
@@ -1071,6 +1096,7 @@ def generate_public_ic_report(
             report["_model"] = llm.get("model")
             report["_mock_mode"] = bool(llm.get("mock_mode"))
             report["_policy_fallback"] = llm.get("policy_fallback")
+            report["_writer"] = "llm"
             return report
 
         last_issues = issues

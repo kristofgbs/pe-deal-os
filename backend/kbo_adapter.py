@@ -19,9 +19,18 @@ configuration gaps raise ProviderConfigError naming the env var / field to confi
 
 from __future__ import annotations
 
+import base64
+import calendar
 import datetime as dt
+import hashlib
+import json
 import re
+import secrets
+import uuid
+import xml.etree.ElementTree as ET
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import quote
+from xml.sax.saxutils import escape as xml_escape
 
 import config
 import db
@@ -564,9 +573,9 @@ def _http_get_json(
 
 def _provider_name() -> str:
     name = config.env("KBO_PROVIDER", "mock").strip().lower() or "mock"
-    if name not in ("mock", "api_bce", "cbeapi", "custom_http"):
+    if name not in ("mock", "api_bce", "cbeapi", "custom_http", "be_official"):
         raise ProviderConfigError(
-            f"Unknown KBO_PROVIDER '{name}'. Use mock | api_bce | cbeapi | custom_http."
+            f"Unknown KBO_PROVIDER '{name}'. Use mock | be_official | api_bce | cbeapi | custom_http."
         )
     return name
 
@@ -799,6 +808,761 @@ def _fetch_custom_http(ent: str) -> Dict[str, Any]:
 
 
 # --------------------------------------------------------------------------- #
+# Provider: be_official — free official Belgian sources
+#   - KBO/BCE Public Search SOAP (identity, NACE, address, functions)
+#   - NBB CBSO Authentic Data Query (annual accounts, JSON-XBRL)
+# Never guesses missing figures: absent rubrics stay None.
+# --------------------------------------------------------------------------- #
+_KBO_SOAP_NS = {
+    "soapenv": "http://schemas.xmlsoap.org/soap/envelope/",
+    "wsse": "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-secext-1.0.xsd",
+    "wsu": "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-utility-1.0.xsd",
+    "mes": "http://economie.fgov.be/kbopub/webservices/v1/messages",
+    "dat": "http://economie.fgov.be/kbopub/webservices/v1/datamodel",
+}
+
+
+def _norm_ws(value: Any) -> str:
+    return " ".join(str(value or "").split())
+
+
+def _iso_date(value: Any) -> Optional[str]:
+    """Return YYYY-MM-DD for KBO timestamps such as 1968-01-01+01:00."""
+    if value is None:
+        return None
+    text = _norm_ws(value)[:10]
+    try:
+        dt.date.fromisoformat(text)
+    except ValueError:
+        return None
+    return text
+
+
+def _kbo_soap_envelope(ent: str, username: str, password: str, language: str = "nl") -> str:
+    """Build a ReadEnterprise SOAP request with WS-Security UsernameToken digest."""
+    now = dt.datetime.now(dt.timezone.utc)
+    created = now.strftime("%Y-%m-%dT%H:%M:%S.") + f"{now.microsecond // 1000:03d}Z"
+    expires_dt = now + dt.timedelta(minutes=5)
+    expires = expires_dt.strftime("%Y-%m-%dT%H:%M:%S.") + f"{expires_dt.microsecond // 1000:03d}Z"
+    nonce = secrets.token_bytes(16)
+    digest = base64.b64encode(
+        hashlib.sha1(nonce + created.encode("utf-8") + password.encode("utf-8")).digest()
+    ).decode("ascii")
+    nonce_b64 = base64.b64encode(nonce).decode("ascii")
+    request_id = str(uuid.uuid4())
+    lang = "fr" if language == "fr" else "nl"
+    ns = _KBO_SOAP_NS
+    return (
+        f'<soapenv:Envelope xmlns:soapenv="{ns["soapenv"]}" xmlns:wsse="{ns["wsse"]}" '
+        f'xmlns:wsu="{ns["wsu"]}" xmlns:mes="{ns["mes"]}" xmlns:dat="{ns["dat"]}">'
+        "<soapenv:Header>"
+        "<wsse:Security>"
+        f"<wsu:Timestamp><wsu:Created>{created}</wsu:Created><wsu:Expires>{expires}</wsu:Expires></wsu:Timestamp>"
+        "<wsse:UsernameToken>"
+        f"<wsse:Username>{xml_escape(username)}</wsse:Username>"
+        f"<wsse:Password>{digest}</wsse:Password>"
+        f"<wsse:Nonce>{nonce_b64}</wsse:Nonce>"
+        f"<wsu:Created>{created}</wsu:Created>"
+        "</wsse:UsernameToken>"
+        "</wsse:Security>"
+        "<mes:RequestContext>"
+        f"<mes:Id>{request_id}</mes:Id>"
+        f"<mes:Language>{lang}</mes:Language>"
+        "</mes:RequestContext>"
+        "</soapenv:Header>"
+        "<soapenv:Body>"
+        "<mes:ReadEnterpriseRequest>"
+        f"<dat:EnterpriseNumber>{xml_escape(str(ent))}</dat:EnterpriseNumber>"
+        "</mes:ReadEnterpriseRequest>"
+        "</soapenv:Body>"
+        "</soapenv:Envelope>"
+    )
+
+
+def _xml_local(tag: Any) -> str:
+    if not isinstance(tag, str):
+        return ""
+    return tag.rsplit("}", 1)[-1] if "}" in tag else tag
+
+
+def _xml_children(el: Optional[ET.Element], name: str) -> List[ET.Element]:
+    if el is None:
+        return []
+    return [c for c in list(el) if _xml_local(c.tag) == name]
+
+
+def _xml_child(el: Optional[ET.Element], name: str) -> Optional[ET.Element]:
+    children = _xml_children(el, name)
+    return children[0] if children else None
+
+
+def _xml_text(el: Optional[ET.Element], name: str) -> str:
+    child = _xml_child(el, name)
+    return _norm_ws(child.text) if child is not None else ""
+
+
+def _xml_text_of(el: Optional[ET.Element]) -> str:
+    return _norm_ws(el.text) if el is not None else ""
+
+
+def _xml_matches(root: ET.Element, name: str) -> List[ET.Element]:
+    return [n for n in root.iter() if _xml_local(n.tag) == name]
+
+
+def _xml_first(root: ET.Element, name: str) -> Optional[ET.Element]:
+    matches = _xml_matches(root, name)
+    return matches[0] if matches else None
+
+
+def _description_value(descriptions: List[ET.Element], lang: str) -> Optional[str]:
+    """Pick the value for `lang`, then nl, fr, then any language."""
+    values: List[Tuple[str, str]] = []
+    for desc in descriptions:
+        value = _xml_text(desc, "Value")
+        if not value:
+            continue
+        language = _xml_text(desc, "Language").lower()
+        values.append((language, value))
+    if not values:
+        return None
+    for preferred in (lang, "nl", "fr", ""):
+        for language, value in values:
+            if preferred == "" or language == preferred:
+                return value
+    return values[0][1]
+
+
+def _container_description(container: Optional[ET.Element], lang: str) -> Optional[str]:
+    if container is None:
+        return None
+    return _description_value(_xml_children(container, "Description"), lang)
+
+
+def _parse_kbo_enterprise(xml_text: str, ent: str, lang: str = "nl") -> Dict[str, Any]:
+    """Parse a ReadEnterpriseReply SOAP envelope into the normalized company fields."""
+    try:
+        root = ET.fromstring(xml_text)
+    except ET.ParseError as exc:
+        raise ProviderError(f"KBO Public Search returned invalid XML: {exc}") from exc
+
+    fault = _xml_first(root, "Fault")
+    if fault is not None:
+        messages: List[str] = []
+        for node in fault.iter():
+            if _xml_local(node.tag) in ("faultstring", "Text", "Message"):
+                text = _norm_ws(node.text)
+                if text and text not in messages:
+                    messages.append(text)
+        msg = " — ".join(messages) or "unknown SOAP fault"
+        low = msg.lower()
+        if any(k in low for k in ("security token", "authenticat", "not authorized", "unauthorized", "login", "password")):
+            raise ProviderConfigError(
+                f"KBO Public Search rejected the credentials ({msg}). "
+                "Check KBO_WS_USERNAME / KBO_WS_PASSWORD and accept the terms in the KBO portal."
+            )
+        if any(k in low for k in ("terms", "conditions", "agreement", "accept")):
+            raise ProviderConfigError(
+                f"KBO Public Search requires accepting the terms of use in your KBO portal account ({msg})."
+            )
+        if any(k in low for k in ("quota", "balance is empty", "maximum allowed")):
+            raise ProviderError(f"KBO Public Search quota exhausted ({msg}). Try again later.")
+        raise ProviderError(f"KBO Public Search returned a SOAP fault: {msg}")
+
+    reply_status = _xml_first(root, "ReplyStatus")
+    status_code = _xml_text(reply_status, "Code")
+    status_desc = _xml_text(reply_status, "Description")
+    if status_code == "10001":
+        status_code = "00001"
+    elif status_code == "10003":
+        status_code = "00003"
+
+    if status_code == "00005":
+        raise KboValidationError(
+            "KBO Public Search rejected the enterprise number as invalid (code 00005)."
+        )
+    if status_code in ("00010", "00003"):
+        raise CompanyNotFoundError("Enterprise number not found in the KBO/BCE register.")
+    if status_code == "00014":
+        raise CompanyNotFoundError("Enterprise number is cancelled in the KBO/BCE register.")
+    if status_code == "00016":
+        raise CompanyNotFoundError(
+            "Enterprise number is registered in the KBO/BCE register but is not yet active."
+        )
+    if status_code and status_code != "00001":
+        raise ProviderError(
+            f"KBO Public Search error {status_code}: {status_desc or 'request failed'}"
+        )
+
+    enterprise = _xml_first(root, "Enterprise")
+    if enterprise is None:
+        if not status_code or status_code == "00001":
+            raise CompanyNotFoundError("Enterprise number not found in the KBO/BCE register.")
+        raise ProviderError("KBO Public Search response did not contain an Enterprise element.")
+
+    # --- legal situation: prefer an active status over historic ST entries ---
+    situations = _xml_children(enterprise, "JuridicalSituation")
+    situation_statuses: List[Tuple[str, Optional[ET.Element]]] = []
+    for s in situations:
+        st = _xml_child(s, "Status")
+        code = _xml_text(st, "Code").upper()
+        situation_statuses.append((code, s))
+    active_situation = None
+    status: Optional[str] = None
+    for preferred in ("AC", "BK", "JU"):
+        active_situation = next((s for code, s in situation_statuses if code == preferred), None)
+        if active_situation is not None:
+            status = "active"
+            break
+    if active_situation is None and situation_statuses:
+        active_situation = situation_statuses[0][1]
+        status = "stopped"
+
+    period = _xml_child(enterprise, "Period")
+    start_date = _iso_date(_xml_text(period, "Begin"))
+    if start_date is None and active_situation is not None:
+        start_date = _iso_date(_xml_text(_xml_child(active_situation, "ValidityPeriod"), "Begin"))
+
+    # --- name: legal name (001) preferred, then trade name / abbreviation ---
+    denomination_terms: List[Tuple[str, str, str]] = []
+    for den in _xml_children(enterprise, "Denomination"):
+        code = _xml_text(den, "Code")
+        for desc in _xml_children(den, "Description"):
+            value = _xml_text(desc, "Value")
+            if value:
+                denomination_terms.append((code, _xml_text(desc, "Language").lower(), value))
+    name: Optional[str] = None
+    for preferred_code in ("001", "003", "002", "004"):
+        for preferred_lang in (lang, "nl", "fr", ""):
+            name = next(
+                (
+                    value
+                    for code, language, value in denomination_terms
+                    if code == preferred_code and (preferred_lang == "" or language == preferred_lang)
+                ),
+                None,
+            )
+            if name:
+                break
+        if name:
+            break
+    if not name:
+        name = _description_value(_xml_children(enterprise, "PrimaryDenomination"), lang)
+
+    # --- address: REGO (main office), not struck off ---
+    addresses = _xml_children(enterprise, "Address")
+    usable = [a for a in addresses if not _xml_text(a, "StrikingOff")]
+    address_pool = usable or addresses
+
+    def _address_rank(a: ET.Element) -> int:
+        type_code = _xml_text(_xml_child(a, "TypeOfAddress"), "Code").upper()
+        return 0 if type_code == "REGO" else 1
+
+    chosen_address = sorted(address_pool, key=_address_rank)[0] if address_pool else None
+    postal_code = _xml_text(chosen_address, "Zipcode") or None
+    municipality = (
+        _container_description(_xml_child(chosen_address, "Municipality"), lang)
+        if chosen_address is not None
+        else None
+    )
+
+    # --- contact: website (type 003), newest first ---
+    contacts: List[Tuple[str, str, str]] = []
+    for c in _xml_children(enterprise, "ContactInformation"):
+        ctype = _xml_text(c, "ContactType")
+        value = _xml_text(c, "Value")
+        if ctype == "003" and value:
+            contacts.append((_xml_text(c, "Begin"), value, ctype))
+    contacts.sort(key=lambda x: x[0], reverse=True)
+    website = contacts[0][1] if contacts else None
+
+    # --- activities: keep the 003 activity group, latest version per code ---
+    raw_activities: List[Dict[str, Any]] = []
+    for a in _xml_children(enterprise, "Activity"):
+        code = _xml_text(a, "Code")
+        if not code:
+            continue
+        group = _xml_text(_xml_child(a, "ActivityGroupAdministration"), "ActivityGroup")
+        version_raw = _xml_text(a, "Version")
+        version = int(version_raw) if version_raw.isdigit() else 0
+        classification = _xml_text(_xml_child(a, "ActivityClassification"), "Code").upper()
+        raw_activities.append({
+            "code": code,
+            "group": group,
+            "version": version,
+            "classification": classification,
+            "label": _container_description(a, lang) or "",
+        })
+    if any(a["group"] == "003" for a in raw_activities):
+        raw_activities = [a for a in raw_activities if a["group"] == "003"]
+    best_activity: Dict[str, Tuple[Tuple[int, int], Dict[str, Any]]] = {}
+    for a in raw_activities:
+        rank = (a["version"], 1 if a["classification"] == "MAIN" else 0)
+        current = best_activity.get(a["code"])
+        if current is None or rank > current[0]:
+            best_activity[a["code"]] = (rank, a)
+    activities = [v[1] for v in best_activity.values()]
+    activities.sort(key=lambda a: 0 if a["classification"] == "MAIN" else 1)
+    nace_codes = [{"code": a["code"], "label": a["label"]} for a in activities]
+
+    # --- functions (directors / representation): active + recent changes ---
+    cutoff = dt.date.today() - dt.timedelta(days=int(18 * 30.44))
+    roles: List[Dict[str, Any]] = []
+    seen_roles: set[Tuple[str, str, Optional[str]]] = set()
+    for fn in _xml_children(enterprise, "Function"):
+        striking = _xml_text(fn, "StrikingOff")
+        fn_period = _xml_child(fn, "Period")
+        period_end = _iso_date(_xml_text(fn_period, "End"))
+        end_date = _iso_date(striking) or period_end
+        if end_date is not None:
+            try:
+                if dt.date.fromisoformat(end_date) < cutoff:
+                    continue
+            except ValueError:
+                pass
+        active_flag = _xml_text(fn, "ActiveFlag").lower()
+        if active_flag == "false":
+            continue
+        role = _container_description(fn, lang) or _xml_text(fn, "Code") or None
+        if not role:
+            continue
+        person = _xml_child(fn, "Person")
+        person_name: Optional[str] = None
+        if person is not None:
+            parts = [p for p in (_xml_text(person, "GivenName"), _xml_text(person, "Surname")) if p]
+            person_name = " ".join(parts) or None
+        if not person_name:
+            legal_person = _xml_text(fn, "EnterpriseNumber")
+            if legal_person:
+                person_name = (
+                    format_enterprise_number(legal_person)
+                    if len(legal_person) == 10 and legal_person.isdigit()
+                    else legal_person
+                )
+        if not person_name:
+            continue
+        start = _iso_date(_xml_text(fn_period, "Begin"))
+        key = (role, person_name, start)
+        if key in seen_roles:
+            continue
+        seen_roles.add(key)
+        roles.append({
+            "role": role,
+            "name": person_name,
+            "start_date": start,
+            "end_date": end_date,
+        })
+
+    return {
+        "enterprise_number": ent,
+        "name": name,
+        "legal_form": _container_description(_xml_child(enterprise, "JuridicalForm"), lang),
+        "status": status,
+        "start_date": start_date,
+        "municipality": municipality,
+        "postal_code": postal_code,
+        "region": region_from_postal(postal_code),
+        "nace_codes": nace_codes,
+        "website": website,
+        "company_size_category": None,
+        "financial_years": [],
+        "management_roles": roles,
+        "recent_gazette_events": [],
+    }
+
+
+def _http_post_soap(
+    url: str, body: str, headers: Dict[str, str], timeout: float, what: str
+) -> Tuple[int, str]:
+    try:
+        import httpx
+    except ImportError as exc:  # pragma: no cover - dependency is in requirements.txt
+        raise ProviderConfigError("The 'httpx' package is required for live KBO providers.") from exc
+
+    import time as _time
+
+    last_error: Optional[Exception] = None
+    for attempt in range(3):
+        try:
+            resp = httpx.post(
+                url,
+                content=body.encode("utf-8"),
+                headers=headers,
+                timeout=timeout,
+                follow_redirects=False,
+            )
+            if resp.status_code in (429, 500, 502, 503, 504) and attempt < 2:
+                if "Fault" not in resp.text and "faultstring" not in resp.text:
+                    _time.sleep(0.5 * (2 ** attempt))
+                    continue
+            return resp.status_code, resp.text
+        except Exception as exc:
+            last_error = exc
+            if attempt < 2:
+                _time.sleep(0.5 * (2 ** attempt))
+                continue
+    raise ProviderError(f"KBO Public Search request failed for {what}: {last_error}")
+
+
+def _fetch_kbo_enterprise_xml(ent: str, username: str, password: str, lang: str = "nl") -> str:
+    timeout = config.float_env("KBO_API_TIMEOUT_SECONDS", 15.0)
+    headers = {
+        "Content-Type": "text/xml; charset=utf-8",
+        "Accept": "text/xml",
+        "SOAPAction": '"http://fgov.economie.be/kbopub/ReadEnterprise"',
+    }
+    body = _kbo_soap_envelope(ent, username, password, lang)
+    status, text = _http_post_soap(config.kbo_ws_url(), body, headers, timeout, f"enterprise {ent}")
+    if status in (401, 403):
+        raise ProviderConfigError(
+            f"KBO Public Search refused the credentials (HTTP {status}). "
+            "Check KBO_WS_USERNAME / KBO_WS_PASSWORD."
+        )
+    if not text.strip():
+        raise ProviderError(f"KBO Public Search returned an empty response (HTTP {status}).")
+    if status >= 400 and "Envelope" not in text and "Fault" not in text:
+        raise ProviderError(f"KBO Public Search returned HTTP {status}.")
+    return text
+
+
+# ---- NBB CBSO Authentic Data Query (JSON / JSON-XBRL) --------------------- #
+_NBB_MODEL_TYPES: Dict[str, str] = {
+    "m01": "abbreviated",
+    "m04": "abbreviated",
+    "m81": "abbreviated",
+    "m02": "full",
+    "m05": "full",
+    "m82": "full",
+    "m07": "micro",
+    "m08": "micro",
+    "m87": "micro",
+}
+
+
+def _nbb_headers(api_key: str, accept: str) -> Dict[str, str]:
+    return {
+        "NBB-CBSO-Subscription-Key": api_key,
+        "X-Request-Id": str(uuid.uuid4()),
+        "Accept": accept,
+    }
+
+
+def _ci_get(obj: Any, key: str) -> Any:
+    if not isinstance(obj, dict):
+        return None
+    if key in obj:
+        return obj[key]
+    lowered = key.lower()
+    for k, v in obj.items():
+        if str(k).lower() == lowered:
+            return v
+    return None
+
+
+def _nbb_model_schema(model: Any) -> Optional[str]:
+    """Map an NBB model id to full/abbreviated/micro; non-statutory models -> None."""
+    text = str(model or "").strip().lower()
+    if not text:
+        return None
+    parts = text.split("-")
+    if len(parts) > 1 and "o" in parts[1:]:
+        return None  # "other documents" filings are not annual accounts
+    return _NBB_MODEL_TYPES.get(parts[0])
+
+
+def _nbb_reference_items(body: Any) -> List[Dict[str, Any]]:
+    if isinstance(body, list):
+        return [item for item in body if isinstance(item, dict)]
+    if isinstance(body, dict):
+        if _ci_get(body, "ReferenceNumber") is not None:
+            return [body]
+        for key in ("references", "items", "data", "value", "result", "results"):
+            value = _ci_get(body, key)
+            if isinstance(value, list):
+                return [item for item in value if isinstance(item, dict)]
+            if isinstance(value, dict) and _ci_get(value, "ReferenceNumber") is not None:
+                return [value]
+        nested = [v for v in body.values() if isinstance(v, dict) and _ci_get(v, "ReferenceNumber") is not None]
+        if nested:
+            return nested
+    return []
+
+
+def _parse_nbb_references(body: Any) -> List[Dict[str, Any]]:
+    """Normalize NBB reference objects to the fields needed to pick filings."""
+    out: List[Dict[str, Any]] = []
+    seen_refs: set[str] = set()
+    for item in _nbb_reference_items(body):
+        reference = _ci_get(item, "ReferenceNumber")
+        if reference is None:
+            continue
+        reference = str(reference).strip()
+        if not reference or reference in seen_refs:
+            continue
+        schema = _nbb_model_schema(_ci_get(item, "ModelType"))
+        if schema is None:
+            continue
+        exercise = _ci_get(item, "ExerciseDates")
+        if not isinstance(exercise, dict):
+            exercise = {}
+        end_raw = _ci_get(exercise, "endDate") or _ci_get(exercise, "EndDate") or _ci_get(exercise, "end")
+        start_raw = _ci_get(exercise, "startDate") or _ci_get(exercise, "StartDate") or _ci_get(exercise, "start")
+        end_date = _iso_date(end_raw)
+        start_date = _iso_date(start_raw)
+        deposit_date = _iso_date(_ci_get(item, "DepositDate"))
+        year: Optional[int] = None
+        if end_date:
+            year = int(end_date[:4])
+        elif start_date:
+            year = int(start_date[:4])
+        if year is None:
+            continue
+        seen_refs.add(reference)
+        out.append({
+            "reference": reference,
+            "model": str(_ci_get(item, "ModelType") or "").strip(),
+            "schema": schema,
+            "start_date": start_date,
+            "end_date": end_date,
+            "deposit_date": deposit_date,
+            "year": year,
+        })
+    return out
+
+
+def _nbb_select_references(refs: List[Dict[str, Any]], max_candidates: int = 6) -> List[Dict[str, Any]]:
+    """Latest filing per fiscal year (corrections replace older deposits), newest first."""
+    best: Dict[int, Tuple[Tuple[str, str, str], Dict[str, Any]]] = {}
+    for ref in refs:
+        year = ref.get("year")
+        if year is None:
+            continue
+        rank = (
+            str(ref.get("end_date") or ""),
+            str(ref.get("deposit_date") or ""),
+            str(ref.get("reference") or ""),
+        )
+        current = best.get(year)
+        if current is None or rank > current[0]:
+            best[year] = (rank, ref)
+    selected = [v[1] for v in best.values()]
+    selected.sort(
+        key=lambda r: (str(r.get("end_date") or ""), str(r.get("reference") or "")),
+        reverse=True,
+    )
+    return selected[:max_candidates]
+
+
+def _nbb_number(raw: Any) -> Optional[float]:
+    if raw is None or isinstance(raw, bool):
+        return None
+    text = str(raw).strip().replace("\u00a0", "").replace(" ", "")
+    if not text or text.lower() in ("n/a", "na", "-", "null", "none"):
+        return None
+    if "," in text and "." in text:
+        if text.rfind(",") > text.rfind("."):
+            text = text.replace(".", "").replace(",", ".")
+        else:
+            text = text.replace(",", "")
+    elif "," in text:
+        text = text.replace(",", ".")
+    if text.count(".") > 1:
+        # Multiple dots without commas: treat as thousands separators.
+        text = text.replace(".", "")
+    try:
+        return float(text)
+    except ValueError:
+        return None
+
+
+def _nbb_rubric_values(rubrics: Any) -> Dict[str, str]:
+    """Map rubric code -> current-period value (Period N or absent; never NM1)."""
+    out: Dict[str, str] = {}
+    if not isinstance(rubrics, list):
+        return out
+    for rubric in rubrics:
+        if not isinstance(rubric, dict):
+            continue
+        code_raw = _ci_get(rubric, "Code")
+        if code_raw is None:
+            continue
+        code = str(code_raw).strip().replace(" ", "")
+        if not code:
+            continue
+        period_raw = _ci_get(rubric, "Period")
+        period = str(period_raw).strip().upper() if period_raw is not None else ""
+        if period and period != "N":
+            continue
+        value_raw = _ci_get(rubric, "Value")
+        if value_raw is None:
+            continue
+        value = str(value_raw).strip()
+        if not value:
+            continue
+        if code not in out:
+            out[code] = value
+    return out
+
+
+def _add_calendar_months(value: dt.date, months: int) -> dt.date:
+    total = value.year * 12 + (value.month - 1) + months
+    year, month0 = divmod(total, 12)
+    month = month0 + 1
+    day = min(value.day, calendar.monthrange(year, month)[1])
+    return dt.date(year, month, day)
+
+
+def _nbb_is_late(end_date: Optional[str], deposit_date: Optional[str]) -> Optional[bool]:
+    if not end_date or not deposit_date:
+        return None
+    try:
+        end = dt.date.fromisoformat(end_date[:10])
+        deposited = dt.date.fromisoformat(deposit_date[:10])
+    except ValueError:
+        return None
+    # Belgian companies must file within 7 months; allow a 30-day margin before flagging.
+    deadline = _add_calendar_months(end, 7) + dt.timedelta(days=30)
+    return deposited > deadline
+
+
+def _map_nbb_accounting_data(body: Any, ref: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    if not isinstance(body, dict):
+        return None
+    values = _nbb_rubric_values(_ci_get(body, "Rubrics"))
+    if not values:
+        return None
+
+    def pick(*codes: str) -> Optional[float]:
+        for code in codes:
+            if code in values:
+                parsed = _nbb_number(values[code])
+                if parsed is not None:
+                    return parsed
+        return None
+
+    turnover = pick("70")
+    gross_margin = pick("9900")
+    if gross_margin is None:
+        cost_goods = pick("60")
+        cost_services = pick("61")
+        if turnover is not None and cost_goods is not None and cost_services is not None:
+            gross_margin = round(turnover - cost_goods - cost_services, 2)
+    operating_profit = pick("9901")
+    depreciation = pick("630")
+    net_income = pick("9904")
+    equity = pick("10/15")
+    total_assets = pick("20/58")
+    current_assets = pick("29/58")
+    short_term_debt = pick("42/48")
+    long_term_debt = pick("17")
+    cash = pick("54/58", "50/58")
+    employees_fte = pick("9087", "1003")
+
+    metrics = (
+        turnover, gross_margin, operating_profit, depreciation, net_income, equity,
+        total_assets, current_assets, short_term_debt, long_term_debt, cash, employees_fte,
+    )
+    if all(v is None for v in metrics):
+        return None
+
+    filing_date = ref.get("deposit_date")
+    return {
+        "year": ref.get("year"),
+        "filing_model": ref.get("schema"),
+        "turnover_eur": turnover,
+        "gross_margin_eur": gross_margin,
+        "ebitda_eur": None,
+        "operating_profit_eur": operating_profit,
+        "depreciation_eur": depreciation,
+        "net_income_eur": net_income,
+        "equity_eur": equity,
+        "total_assets_eur": total_assets,
+        "current_assets_eur": current_assets,
+        "short_term_debt_eur": short_term_debt,
+        "long_term_debt_eur": long_term_debt,
+        "cash_eur": cash,
+        "employees_fte": employees_fte,
+        "filing_date": filing_date,
+        "is_late_filing": _nbb_is_late(ref.get("end_date"), filing_date),
+    }
+
+
+def _fetch_nbb_financials(ent: str, api_key: str) -> List[Dict[str, Any]]:
+    base = config.nbb_api_base_url()
+    timeout = config.float_env("NBB_API_TIMEOUT_SECONDS", 20.0)
+
+    ref_url = f"{base}/authentic/legalEntity/{ent}/references"
+    status, body = _http_get_json(
+        ref_url, _nbb_headers(api_key, "application/json"), timeout, f"NBB references {ent}"
+    )
+    if status in (401, 403):
+        raise ProviderConfigError(
+            f"NBB refused NBB_API_KEY for the authentic references endpoint (HTTP {status}). "
+            "Check that the key is active and subscribed to the 'authentic' product."
+        )
+    if status == 404:
+        return []
+    if status == 429:
+        raise ProviderError("NBB rate limit exceeded while fetching references. Try again later.")
+    if status != 200:
+        raise ProviderError(f"NBB references request failed for {ent} (HTTP {status}).")
+
+    refs = _nbb_select_references(_parse_nbb_references(body))
+    if not refs:
+        return []
+
+    years: List[Dict[str, Any]] = []
+    for ref in refs:
+        ref_number = ref["reference"]
+        url = f"{base}/authentic/deposit/{quote(ref_number, safe='')}/accountingData"
+        st, accounting = _http_get_json(
+            url,
+            _nbb_headers(api_key, "application/x.jsonxbrl"),
+            timeout,
+            f"NBB accounting data {ref_number}",
+        )
+        if st in (401, 403):
+            raise ProviderConfigError(
+                f"NBB refused NBB_API_KEY for the authentic accountingData endpoint (HTTP {st}). "
+                "Check that the key is active and subscribed to the 'authentic' product."
+            )
+        if st == 429:
+            raise ProviderError("NBB rate limit exceeded while fetching annual accounts. Try again later.")
+        if st in (400, 404, 406, 415):
+            continue  # no JSON-XBRL representation for this deposit (e.g. old or PDF-only)
+        if st >= 500:
+            raise ProviderError(f"NBB accountingData request failed for {ref_number} (HTTP {st}).")
+        if st != 200:
+            continue
+        mapped = _map_nbb_accounting_data(accounting, ref)
+        if mapped is None:
+            continue
+        years.append(mapped)
+        if len(years) >= 3:
+            break
+    return years
+
+
+def _fetch_be_official(ent: str) -> Dict[str, Any]:
+    username = config.kbo_ws_username()
+    password = config.kbo_ws_password()
+    if not username or not password:
+        raise ProviderConfigError(
+            "KBO_PROVIDER=be_official needs KBO_WS_USERNAME and KBO_WS_PASSWORD "
+            "(free KBO Public Search account: https://kbopub.economie.fgov.be/kbo-open-data/login?lang=nl)."
+        )
+    nbb_key = config.nbb_api_key()
+    if not nbb_key:
+        raise ProviderConfigError(
+            "KBO_PROVIDER=be_official needs NBB_API_KEY "
+            "(free NBB CBSO developer portal key for the 'authentic' product: https://developer.cbso.nbb.be/)."
+        )
+    xml_text = _fetch_kbo_enterprise_xml(ent, username, password, "nl")
+    company = _parse_kbo_enterprise(xml_text, ent, "nl")
+    company["financial_years"] = _fetch_nbb_financials(ent, nbb_key)
+    return finalize_company(company, "be_official")
+
+
+# --------------------------------------------------------------------------- #
 # public API
 # --------------------------------------------------------------------------- #
 def _provider_used() -> str:
@@ -806,12 +1570,15 @@ def _provider_used() -> str:
     if provider == "mock" and not config.public_mock_allowed():
         raise ProviderConfigError(
             "Public mock data is not allowed in this mode (MOCK_MODE=false, APP_ENV=production or "
-            "PUBLIC_DATA_MODE=live). Configure KBO_PROVIDER=api_bce, cbeapi or custom_http."
+            "PUBLIC_DATA_MODE=live). Configure KBO_PROVIDER=be_official (free official KBO/NBB sources), "
+            "api_bce, cbeapi or custom_http."
         )
     return provider
 
 
 def _fetch_live(provider: str, ent: str) -> Dict[str, Any]:
+    if provider == "be_official":
+        return _fetch_be_official(ent)
     if provider == "api_bce":
         return _fetch_api_bce(ent)
     if provider == "cbeapi":

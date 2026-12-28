@@ -111,6 +111,7 @@ const COPY = {
     tier: "tier",
     model: "model",
     mockAnalysis: "Analytische samenvatting: gesimuleerde proeftekst (mock-modus, geen echt model gebruikt).",
+    deterministicAnalysis: "Analytische samenvatting: opgesteld volgens vaste regels rechtstreeks uit de cijfers (geen AI-model gebruikt).",
     mockLabel: "Demo",
     readOnly: "Dit dossier is persoonlijk en enkel bereikbaar via deze beveiligde link. Bewaar de link zorgvuldig.",
     number: "Ondernemingsnummer",
@@ -207,6 +208,7 @@ const COPY = {
     tier: "tier",
     model: "model",
     mockAnalysis: "Analytical summary: simulated sample text (mock mode, no real model used).",
+    deterministicAnalysis: "Analytical summary: written with fixed rules directly from the figures (no AI model used).",
     mockLabel: "Demo",
     readOnly: "This dossier is personal and accessible only through this secure link. Keep the link safe.",
     number: "Enterprise number",
@@ -685,7 +687,9 @@ export default function ReportPage({ token, lang, setLang }: Props) {
               <p className="rep-side-note">
                 {report.mock_mode
                   ? c.mockAnalysis
-                  : `${c.analysisBy}: ${c.tier} ${report.llm._model_tier || "—"} · ${c.model} ${report.llm._model || "—"}`}
+                  : report.llm._writer === "deterministic" || report.llm._model_tier === "deterministic"
+                    ? c.deterministicAnalysis
+                    : `${c.analysisBy}: ${c.tier} ${report.llm._model_tier || "—"} · ${c.model} ${report.llm._model || "—"}`}
               </p>
             </div>
             <p className="rep-side-disclaimer">{report.disclaimer}</p>

@@ -807,7 +807,9 @@ def public_config() -> Dict[str, Any]:
         "public_data_mode": config.public_data_mode(),
         "mock_public_data": mock_allowed,
         "data_provider": "mock" if mock_allowed else config.env("KBO_PROVIDER", "api_bce").strip().lower(),
-        "checkout_mode": billing.checkout_mode(),
+        "checkout_mode": (
+            "unavailable" if billing.checkout_mode() == "unconfigured" else billing.checkout_mode()
+        ),
         "stripe_enabled": config.stripe_enabled_for_public_config(),
         "pricing": {
             "report_eur": config.PRICING_EUR["report_eur"],

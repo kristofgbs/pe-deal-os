@@ -230,3 +230,35 @@ def email_from() -> str:
 def email_provider() -> str:
     value = env("EMAIL_PROVIDER", "mock").strip().lower()
     return value if value in ("mock", "resend", "smtp") else "mock"
+
+
+# --------------------------------------------------------------------------- #
+# official Belgian data providers + deterministic report writer
+# --------------------------------------------------------------------------- #
+def kbo_ws_username() -> str:
+    return env("KBO_WS_USERNAME", "").strip()
+
+
+def kbo_ws_password() -> str:
+    return env("KBO_WS_PASSWORD", "").strip()
+
+
+def kbo_ws_url() -> str:
+    return (
+        env("KBO_WS_URL", "").strip()
+        or "https://kbopub.economie.fgov.be/kbopubws180000/services/wsKBOPub"
+    )
+
+
+def nbb_api_key() -> str:
+    return env("NBB_API_KEY", "").strip()
+
+
+def nbb_api_base_url() -> str:
+    return (env("NBB_API_BASE_URL", "").strip() or "https://ws.cbso.nbb.be").rstrip("/")
+
+
+def public_report_writer() -> str:
+    """'llm' (default) or explicitly 'deterministic' (no model key needed)."""
+    value = env("PUBLIC_REPORT_WRITER", "llm").strip().lower()
+    return value if value in ("llm", "deterministic") else "llm"
