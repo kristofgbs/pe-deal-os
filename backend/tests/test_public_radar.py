@@ -317,11 +317,11 @@ def test_public_config_has_no_secrets(monkeypatch):
     blob = json.dumps(body)
     assert "sk_test_SHOULD_NOT_LEAK" not in blob and "whsec_SHOULD_NOT_LEAK" not in blob
     assert "price_report_dummy" not in blob
-    assert body["pricing"]["report_eur"] == 29
-    assert body["pricing"]["radar_weekly_eur"] == 49
-    assert body["pricing"]["radar_custom_eur"] == 299
+    assert body["pricing"]["report_eur"] == 0
+    assert body["pricing"]["radar_weekly_eur"] == 0
+    assert body["pricing"]["radar_custom_eur"] == 0
     assert len(body["presets"]) == 6
-    assert body["checkout_mode"] == "mock"
+    assert body["checkout_mode"] == "free"
     assert body["stripe_enabled"] is False
     assert body["pro_kit_url"] == "https://example.be/pro-kit"
     assert [s["enterprise_number"] for s in body["sample_companies"]][0] == VANDERMEER
@@ -347,17 +347,17 @@ def test_checkout_report_validation_price_and_mock_pay_forbidden_in_live(monkeyp
     assert client.post("/api/public/checkout/report", json={**base_payload, "instant_delivery_waiver": True, "enterprise_number": "0403.170.702"}).status_code == 400
     assert client.post("/api/public/checkout/report", json={**base_payload, "instant_delivery_waiver": True, "enterprise_number": "0403170701"}).status_code == 404
 
-    # client-sent price is ignored; server-side amount is 2900 cents (€29)
+    # client-sent price is ignored; everything is free so the server amount is 0
     r = client.post("/api/public/checkout/report", json={**base_payload, "instant_delivery_waiver": True, "amount_cents": 1, "price_eur": 0})
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["mode"] == "mock" and body["checkout_url"] is None
-    assert body["amount_cents"] == 2900 and body["currency"] == "EUR"
+    assert body["amount_cents"] == 0 and body["currency"] == "EUR"
     assert body["mock_pay_url"] == f"/api/public/mock-pay/{body['order_id']}"
     assert body["report_url"].startswith("/report/")
     order = db.get_report_order(body["order_id"])
     assert order["status"] == "pending_payment"
-    assert order["amount_cents"] == 2900
+    assert order["amount_cents"] == 0
     assert order["instant_delivery_waiver"] == 1
     assert len(order["access_token"]) >= 32
 
@@ -594,7 +594,7 @@ def test_weekly_radar_filters_dedupe_workbook_and_scheduler(monkeypatch, tmp_pat
     # 1) HVAC in Flanders: only Vandermeer matches
     r1 = _radar_signup(monkeypatch)
     assert r1.status_code == 200, r1.text
-    assert r1.json()["mode"] == "mock" and r1.json()["amount_cents_monthly"] == 4900
+    assert r1.json()["mode"] == "mock" and r1.json()["amount_cents_monthly"] == 0
     sub1 = r1.json()["subscription_id"]
     pay = client.post(r1.json()["mock_pay_url"])
     assert pay.status_code == 200 and pay.json()["status"] == "active"

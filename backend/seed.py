@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import csv
 import io
+import os
 from datetime import datetime, timezone
 
 import db
@@ -369,3 +370,52 @@ def seed() -> None:
         sensitivity="public",
         details={"jobs": ["Sourcing Weekly Scan", "Ops KPI Check"]},
     )
+
+
+# --------------------------------------------------------------------------- #
+# Bundled KBO/BCE seed list for the free weekly radar
+# --------------------------------------------------------------------------- #
+_BUNDLED_KBO_SEED = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "seed_data", "kbo_seed_live.csv"
+)
+
+
+def ensure_kbo_seed(path: str | None = None) -> int:
+    """Import the bundled public KBO seed list when the radar seed table is empty.
+
+    Returns the number of rows imported (0 when the table already has data or
+    the bundled file is missing). Safe to call on every cold start / request.
+    """
+    import os
+    import kbo_adapter
+
+    csv_path = path or _BUNDLED_KBO_SEED
+    with db._lock, db._connect() as conn:
+        count = conn.execute("SELECT COUNT(*) AS c FROM kbo_seed_enterprises").fetchone()["c"]
+    if count or not os.path.isfile(csv_path):
+        return 0
+    rows = []
+    with open(csv_path, newline="", encoding="utf-8-sig") as fh:
+        for raw in csv.DictReader(fh):
+            try:
+                ent = kbo_adapter.normalize_enterprise_number(raw.get("enterprise_number"))
+            except (kbo_adapter.KboValidationError, TypeError, ValueError):
+                continue
+            nace = "".join(ch for ch in (raw.get("nace_code") or "") if ch.isdigit())
+            if not nace:
+                continue
+            status = (raw.get("status") or "active").strip().lower()
+            rows.append({
+                "enterprise_number": ent,
+                "name": (raw.get("name") or "").strip() or None,
+                "nace_code": nace,
+                "region": (raw.get("region") or "all").strip().lower(),
+                "status": "active" if status in ("active", "actief") else status,
+                "municipality": (raw.get("municipality") or "").strip() or None,
+                "source": "bundled",
+            })
+    if not rows:
+        return 0
+    imported = db.upsert_kbo_seed(rows)
+    db.audit_log(actor="seed", action="kbo_seed_imported", sensitivity="public", details={"rows": imported, "source": "bundled"})
+    return imported

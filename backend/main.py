@@ -53,6 +53,10 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     """Startup: init DB + seed + scheduler. Shutdown: stop scheduler."""
     db.init_db()
     seed.seed()
+    try:
+        seed.ensure_kbo_seed()
+    except Exception:
+        pass
     run_scheduler = not config.flag("PRAES_DISABLE_SCHEDULER", "false")
     if run_scheduler:
         orchestrator.start_scheduler()
@@ -98,7 +102,7 @@ def _is_authenticated(request: Request) -> bool:
 async def require_login(request: Request, call_next):
     if _app_password():
         path = request.url.path
-        is_public = path.startswith("/api/public/")
+        is_public = path.startswith("/api/public/") or path.startswith("/api/cron/")
         is_protected = (path.startswith("/api/") or path in ("/docs", "/redoc", "/openapi.json")) and not is_public
         if is_protected and path not in AUTH_PUBLIC_PATHS and not _is_authenticated(request):
             return JSONResponse(status_code=401, content={"detail": "Authentication required"})
@@ -721,8 +725,13 @@ def _rate_limit(request: Request, action: str) -> None:
     """Daily per-IP limit using a salted hash (raw IPs are never stored)."""
     day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     salt = config.env("IP_HASH_SALT", "") or "kmo-overname-radar-ip-salt-v1"
-    ip_hash = hashlib.sha256(f"{day}:{_client_ip(request)}:{salt}".encode("utf-8")).hexdigest()[:32]
-    limit = config.preview_rate_limit()
+    ip_hash = hashlib.sha256(f"{day}:{action}:{_client_ip(request)}:{salt}".encode("utf-8")).hexdigest()[:32]
+    limits = {
+        "preview": config.preview_rate_limit(),
+        "report": config.report_rate_limit(),
+        "radar": config.radar_rate_limit(),
+    }
+    limit = limits.get(action, config.preview_rate_limit())
     allowed, count = db.increment_rate_limit(ip_hash, day, limit)
     if not allowed:
         db.audit_log(
@@ -807,16 +816,15 @@ def public_config() -> Dict[str, Any]:
         "public_data_mode": config.public_data_mode(),
         "mock_public_data": mock_allowed,
         "data_provider": "mock" if mock_allowed else config.env("KBO_PROVIDER", "api_bce").strip().lower(),
-        "checkout_mode": (
-            "unavailable" if billing.checkout_mode() == "unconfigured" else billing.checkout_mode()
-        ),
-        "stripe_enabled": config.stripe_enabled_for_public_config(),
+        "checkout_mode": "free",
+        "free_mode": True,
+        "stripe_enabled": False,
         "pricing": {
-            "report_eur": config.PRICING_EUR["report_eur"],
-            "radar_weekly_eur": config.PRICING_EUR["radar_weekly_eur"],
-            "radar_custom_eur": config.PRICING_EUR["radar_custom_eur"],
+            "report_eur": 0,
+            "radar_weekly_eur": 0,
+            "radar_custom_eur": 0,
             "currency": config.CURRENCY,
-            "vat_note": config.VAT_NOTE,
+            "vat_note": "",
         },
         "presets": config.SECTOR_PRESETS,
         "regions": config.REGIONS,
@@ -957,6 +965,103 @@ def public_mock_pay_radar(subscription_id: int) -> Dict[str, Any]:
         raise HTTPException(status_code=409, detail=str(exc))
     except billing.BillingError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.post("/api/public/report")
+def public_create_report(payload: Dict[str, Any], request: Request, response: Response) -> Dict[str, Any]:
+    """Free full IC dossier: generate immediately, no payment and no email required."""
+    response.headers["Cache-Control"] = "no-store"
+    _rate_limit(request, "report")
+    try:
+        return billing.create_free_report(payload or {})
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise _public_data_http_error(exc, "free_report")
+
+
+@app.post("/api/public/radar")
+def public_create_radar(payload: Dict[str, Any], request: Request, response: Response) -> Dict[str, Any]:
+    """Free weekly sector screening: activate immediately and run the first scan."""
+    response.headers["Cache-Control"] = "no-store"
+    _rate_limit(request, "radar")
+    try:
+        return billing.create_free_radar(payload or {})
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise _public_data_http_error(exc, "free_radar")
+
+
+@app.get("/api/public/radar/{token}")
+def public_get_radar(token: str, response: Response) -> Dict[str, Any]:
+    """Return the latest screening results for a radar permalink token."""
+    response.headers["Cache-Control"] = "no-store"
+    if len(token) < 12:
+        raise HTTPException(status_code=404, detail="screening not found")
+    sub = db.get_radar_subscription_by_token(token)
+    if not sub:
+        raise HTTPException(status_code=404, detail="screening not found")
+    meta = sub.get("last_meta") or {}
+    lang = "en" if sub.get("lang") == "en" else "nl"
+    codes = sub.get("sector_nace_codes") or []
+    labels = []
+    for raw in codes:
+        c = str(raw or "").strip().lower()
+        preset = config.SECTOR_PRESETS_BY_ID.get(c)
+        if preset:
+            labels.append(preset["label_nl" if lang == "nl" else "label_en"])
+        elif c:
+            labels.append(f"NACE {c}")
+    return {
+        "status": sub.get("status"),
+        "lang": lang,
+        "company_name": sub.get("company_name"),
+        "region": sub.get("region") or "all",
+        "sector_nace_codes": codes,
+        "sector_labels": labels,
+        "min_equity_eur": sub.get("min_equity_eur"),
+        "min_net_income_eur": sub.get("min_net_income_eur"),
+        "min_years_active": sub.get("min_years_active"),
+        "matches": sub.get("last_matches") or [],
+        "meta": meta,
+        "last_run_at": sub.get("last_run_at"),
+        "next_run_at": sub.get("next_run_at"),
+        "created_at": sub.get("created_at"),
+        "export_url": f"/api/public/radar/exports/{token}" if sub.get("last_export_path") else None,
+    }
+
+
+def _verify_cron(request: Request) -> None:
+    secret = config.env("CRON_SECRET", "").strip()
+    if secret:
+        auth = request.headers.get("authorization", "")
+        if not hmac.compare_digest(auth, f"Bearer {secret}"):
+            raise HTTPException(status_code=401, detail="invalid cron secret")
+        return
+    if config.is_production():
+        ua = request.headers.get("user-agent", "").lower()
+        if request.headers.get("x-vercel-cron") != "1" and not ua.startswith("vercel-cron"):
+            raise HTTPException(status_code=403, detail="cron only")
+
+
+@app.get("/api/cron/radar")
+def cron_radar(request: Request, response: Response) -> Dict[str, Any]:
+    """Scheduled weekly radar refresh (Vercel cron, or manual with CRON_SECRET)."""
+    response.headers["Cache-Control"] = "no-store"
+    _verify_cron(request)
+    import radar
+
+    results = radar.run_due_subscriptions()
+    summary = [
+        {k: r.get(k) for k in ("subscription_id", "new_matches", "candidates_scanned", "errors", "email_status", "error") if r.get(k) is not None}
+        for r in results
+    ]
+    return {"ok": True, "processed": len(summary), "results": summary}
 
 
 @app.get("/api/public/reports/{access_token}")

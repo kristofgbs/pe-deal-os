@@ -18,7 +18,7 @@ import type { Lang, PreviewResponse, PublicConfig } from "./publicTypes";
 import { PageShell } from "./SiteChrome";
 import PreviewPanel from "./PreviewPanel";
 import ReportCheckoutModal from "./ReportCheckoutModal";
-import { BillingPortalInline, RadarForm } from "./RadarForm";
+import { RadarForm } from "./RadarForm";
 
 interface Props {
   lang: Lang;
@@ -41,7 +41,6 @@ export default function PublicSite({ lang, setLang }: Props) {
 
   const [reportModal, setReportModal] = useState<{ open: boolean; number: string }>({ open: false, number: "" });
   const [radarOpen, setRadarOpen] = useState(false);
-  const [showPortal, setShowPortal] = useState(false);
 
   const [inquiry, setInquiry] = useState({ name: "", firm: "", email: "", criteria: "" });
   const [inqBusy, setInqBusy] = useState(false);
@@ -53,18 +52,6 @@ export default function PublicSite({ lang, setLang }: Props) {
       .config()
       .then(setConfig)
       .catch(() => setConfigError(true));
-  }, []);
-
-  // Deep link /radar opens the radar modal? /radar is its own page; keep query only.
-  useEffect(() => {
-    if (new URLSearchParams(window.location.search).has("canceled")) {
-      setError(
-        lang === "nl"
-          ? "De betaling is geannuleerd. Je kan het opnieuw proberen wanneer je wil."
-          : "The payment was cancelled. You can try again whenever you like.",
-      );
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -139,10 +126,7 @@ export default function PublicSite({ lang, setLang }: Props) {
     window.setTimeout(() => inputRef.current?.focus(), 200);
   };
 
-  const checkoutUnavailable = config?.checkout_mode === "unavailable";
-
   const openReportModal = (ent?: string) => {
-    if (checkoutUnavailable) return;
     setReportModal({ open: true, number: ent || preview?.company.enterprise_number || number || "" });
   };
 
@@ -178,11 +162,8 @@ export default function PublicSite({ lang, setLang }: Props) {
     }
   };
 
-  const priceReport = config?.pricing.report_eur ?? 29;
-  const priceRadar = config?.pricing.radar_weekly_eur ?? 49;
-  const priceCustom = config?.pricing.radar_custom_eur ?? 299;
-  const currency = config?.pricing.currency === "EUR" || !config ? "€" : `${config.pricing.currency} `;
-  const unavailable = checkoutUnavailable;
+  const freeLabel = lang === "nl" ? "Gratis" : "Free";
+  const freeNote = lang === "nl" ? "geen betaling nodig" : "no payment needed";
 
   return (
     <PageShell lang={lang} setLang={setLang} t={t} config={config}>
@@ -280,7 +261,6 @@ export default function PublicSite({ lang, setLang }: Props) {
             t={t}
             onUnlock={() => openReportModal(preview.company.enterprise_number)}
             onReset={resetPreview}
-            unavailable={unavailable}
           />
         </div>
       )}
@@ -326,9 +306,8 @@ export default function PublicSite({ lang, setLang }: Props) {
                 <p className="price-desc">{t("pricing.card1.desc")}</p>
               </div>
               <div className="price-amount">
-                <span className="price-currency">{currency}</span>
-                <span className="price-value serif">{priceReport}</span>
-                <span className="price-period">{t("pricing.oneOff")} · {t("modal.report.vat")}</span>
+                <span className="price-value serif">{freeLabel}</span>
+                <span className="price-period">{t("pricing.oneOff")} · {freeNote}</span>
               </div>
               <ul className="price-features">
                 {[1, 2, 3, 4, 5, 6].map((i) => (
@@ -339,9 +318,8 @@ export default function PublicSite({ lang, setLang }: Props) {
                 type="button"
                 className="btn btn-ghost btn-block btn-lg"
                 onClick={() => openReportModal()}
-                disabled={unavailable}
               >
-                {unavailable ? t("pricing.unavailableCta") : t("pricing.card1.cta")} <ArrowRight size={15} />
+                {t("pricing.card1.cta")} <ArrowRight size={15} />
               </button>
             </article>
 
@@ -354,9 +332,8 @@ export default function PublicSite({ lang, setLang }: Props) {
                 <p className="price-desc">{t("pricing.card2.desc")}</p>
               </div>
               <div className="price-amount">
-                <span className="price-currency">{currency}</span>
-                <span className="price-value serif">{priceRadar}</span>
-                <span className="price-period">{t("pricing.perMonth")} · {t("modal.report.vat")}</span>
+                <span className="price-value serif">{freeLabel}</span>
+                <span className="price-period">{t("pricing.perMonth")} · {freeNote}</span>
               </div>
               <ul className="price-features">
                 {[1, 2, 3, 4, 5, 6].map((i) => (
@@ -367,9 +344,8 @@ export default function PublicSite({ lang, setLang }: Props) {
                 type="button"
                 className="btn btn-brass btn-block btn-lg"
                 onClick={() => setRadarOpen(true)}
-                disabled={unavailable}
               >
-                {unavailable ? t("pricing.unavailableCta") : t("pricing.card2.cta")} <ArrowRight size={15} />
+                {t("pricing.card2.cta")} <ArrowRight size={15} />
               </button>
             </article>
 
@@ -381,9 +357,8 @@ export default function PublicSite({ lang, setLang }: Props) {
                 <p className="price-desc">{t("pricing.card3.desc")}</p>
               </div>
               <div className="price-amount">
-                <span className="price-currency">{currency}</span>
-                <span className="price-value serif">{priceCustom}</span>
-                <span className="price-period">{t("pricing.perMonth")} · {t("modal.report.vat")}</span>
+                <span className="price-value serif">{freeLabel}</span>
+                <span className="price-period">{t("pricing.perMonth")} · {freeNote}</span>
               </div>
               <ul className="price-features">
                 {[1, 2, 3, 4].map((i) => (
@@ -403,22 +378,6 @@ export default function PublicSite({ lang, setLang }: Props) {
             </article>
           </div>
 
-          {unavailable && <p className="pricing-unavailable-note" role="status">{t("pricing.unavailableNote")}</p>}
-
-          <div className="portal-toggle-row">
-            <button type="button" className="text-link" onClick={() => setShowPortal((v) => !v)}>
-              {t("pricing.portal")} {showPortal ? "−" : "+"}
-            </button>
-          </div>
-          {showPortal && (
-            <div className="portal-panel">
-              <div>
-                <h4 className="serif">{t("portal.title")}</h4>
-                <p>{t("portal.desc")}</p>
-              </div>
-              <BillingPortalInline lang={lang} t={t} />
-            </div>
-          )}
         </div>
       </section>
 
@@ -509,7 +468,6 @@ export default function PublicSite({ lang, setLang }: Props) {
       <ReportCheckoutModal
         open={reportModal.open}
         initialNumber={reportModal.number}
-        config={config || ({ pricing: { report_eur: 29, radar_weekly_eur: 49, radar_custom_eur: 299, currency: "EUR", vat_note: "" } } as PublicConfig)}
         lang={lang}
         t={t}
         onClose={() => setReportModal({ open: false, number: "" })}
@@ -531,7 +489,7 @@ export default function PublicSite({ lang, setLang }: Props) {
               <div className="pm-eyebrow">{t("modal.radar.eyebrow")}</div>
               <h2 id="radar-modal-title" className="serif">{t("modal.radar.title")}</h2>
               <p className="pm-desc">{t("modal.radar.desc")}</p>
-              <RadarForm config={config} lang={lang} t={t} onDone={() => setRadarOpen(false)} />
+              <RadarForm config={config} lang={lang} t={t} />
             </div>
           </div>
         </div>

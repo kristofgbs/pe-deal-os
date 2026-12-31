@@ -455,7 +455,7 @@ def test_deterministic_writer_is_explicit_and_needs_no_llm(monkeypatch):
     assert config.public_report_writer() == "llm"
 
 
-def test_public_config_reports_unavailable_checkout_honestly(monkeypatch):
+def test_public_config_reports_free_mode_honestly(monkeypatch):
     monkeypatch.setenv("APP_ENV", "production")
     monkeypatch.setenv("MOCK_MODE", "false")
     monkeypatch.setenv("PUBLIC_DATA_MODE", "live")
@@ -465,7 +465,11 @@ def test_public_config_reports_unavailable_checkout_honestly(monkeypatch):
     r = client.get("/api/public/config")
     assert r.status_code == 200
     body = r.json()
-    assert body["checkout_mode"] == "unavailable"
+    assert body["checkout_mode"] == "free"
+    assert body["free_mode"] is True
+    assert body["stripe_enabled"] is False
     assert body["mock_mode"] is False
     assert body["mock_public_data"] is False
-    assert body["pricing"]["report_eur"] == 29
+    assert body["pricing"]["report_eur"] == 0
+    assert body["pricing"]["radar_weekly_eur"] == 0
+    assert body["pricing"]["radar_custom_eur"] == 0

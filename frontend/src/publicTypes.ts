@@ -37,7 +37,8 @@ export interface PublicConfig {
   public_data_mode: string;
   mock_public_data: boolean;
   data_provider: string;
-  checkout_mode: "mock" | "stripe" | "unavailable";
+  checkout_mode: "free" | "mock" | "stripe" | "unavailable";
+  free_mode?: boolean;
   stripe_enabled: boolean;
   pricing: {
     report_eur: number;
@@ -110,33 +111,81 @@ export interface PreviewResponse {
   disclaimer: string;
 }
 
-export interface CheckoutReportResponse {
+export interface FreeReportResponse {
+  ok: boolean;
   order_id: string;
-  mode: "mock" | "stripe";
+  status: string;
+  access_token: string;
+  report_url: string;
   amount_cents: number;
   currency: string;
-  checkout_url: string | null;
-  mock_pay_url: string | null;
-  report_url: string;
-  message?: string;
+  message?: string | null;
 }
 
-export interface CheckoutRadarResponse {
+export interface RadarMatch {
+  enterprise_number: string;
+  name: string;
+  formatted_number: string | null;
+  region: string | null;
+  nace_text: string;
+  years_active: number | null;
+  score: number;
+  band: string;
+  latest_year: number | null;
+  turnover_eur: number | null;
+  net_income_eur: number | null;
+  equity_eur: number | null;
+  net_margin_pct: number | null;
+  solvency_pct: number | null;
+  current_ratio: number | null;
+  red_flag_count: number;
+  red_flags_text: string;
+  data_source: string | null;
+}
+
+export interface RadarRunMeta {
+  generated_at?: string;
+  candidates_scanned?: number;
+  new_matches?: number;
+  previously_sent?: number;
+  sector_labels?: string[];
+  region?: string;
+  lang?: Lang;
+  mock_mode?: boolean;
+  trigger?: string;
+  [key: string]: unknown;
+}
+
+export interface RadarCreateResponse {
+  ok: boolean;
   subscription_id: number;
-  mode: "mock" | "stripe";
+  status: string;
+  access_token: string;
+  radar_url: string;
+  export_url: string | null;
+  matches: RadarMatch[];
+  meta: RadarRunMeta;
   amount_cents_monthly: number;
   currency: string;
-  checkout_url: string | null;
-  mock_pay_url: string | null;
-  message?: string;
+  message?: string | null;
 }
 
-export interface MockPayResponse {
-  ok: boolean;
-  mode: string;
+export interface RadarViewResponse {
   status: string;
-  report_url?: string;
-  message: string;
+  lang: Lang;
+  company_name: string | null;
+  region: string;
+  sector_nace_codes: string[];
+  sector_labels: string[];
+  min_equity_eur: number | null;
+  min_net_income_eur: number | null;
+  min_years_active: number | null;
+  matches: RadarMatch[];
+  meta: RadarRunMeta;
+  last_run_at: string | null;
+  next_run_at: string | null;
+  created_at: string | null;
+  export_url: string | null;
 }
 
 /* ----------------------------- full report ----------------------------- */

@@ -35,14 +35,15 @@ def float_env(name: str, default: float) -> float:
 # --------------------------------------------------------------------------- #
 # pricing (display + server-side bookkeeping; Stripe Price IDs decide charges)
 # --------------------------------------------------------------------------- #
+# Praes is fully free: all reports and the weekly sector radar cost nothing.
 PRICING_EUR: Dict[str, int] = {
-    "report_eur": 29,
-    "radar_weekly_eur": 49,
-    "radar_custom_eur": 299,
+    "report_eur": 0,
+    "radar_weekly_eur": 0,
+    "radar_custom_eur": 0,
 }
 REPORT_AMOUNT_CENTS = PRICING_EUR["report_eur"] * 100
 CURRENCY = "EUR"
-VAT_NOTE = "excl. btw"  # Stripe Tax / prices configured in Stripe handle VAT.
+VAT_NOTE = ""
 
 VERDICT_LABELS: Dict[str, List[str]] = {
     "nl": [
@@ -66,36 +67,42 @@ SECTOR_PRESETS: List[Dict[str, Any]] = [
         "label_nl": "HVAC / Installatietechniek",
         "label_en": "HVAC & installation engineering",
         "nace_prefixes": ["4322"],
+        "legacy_nace_prefixes": ["4322"],
     },
     {
         "id": "it",
         "label_nl": "IT-diensten",
         "label_en": "IT services",
-        "nace_prefixes": ["6201", "6202", "6209", "6311"],
+        "nace_prefixes": ["6210", "6220", "6290", "6310"],
+        "legacy_nace_prefixes": ["6201", "6202", "6209", "6311"],
     },
     {
         "id": "accounting",
         "label_nl": "Boekhouding / Trust",
         "label_en": "Accounting & trust services",
-        "nace_prefixes": ["6920"],
+        "nace_prefixes": ["6920", "6432"],
+        "legacy_nace_prefixes": ["6920", "6432"],
     },
     {
         "id": "logistics",
         "label_nl": "Logistiek",
         "label_en": "Logistics",
-        "nace_prefixes": ["4941", "5210", "5229"],
+        "nace_prefixes": ["4941", "5210", "5231"],
+        "legacy_nace_prefixes": ["4941", "5210", "5229"],
     },
     {
         "id": "construction",
         "label_nl": "Bouw / Renovatie",
         "label_en": "Construction & renovation",
-        "nace_prefixes": ["4120", "4339", "4399"],
+        "nace_prefixes": ["4100", "4335", "4399"],
+        "legacy_nace_prefixes": ["4120", "4339", "4399"],
     },
     {
         "id": "maintenance",
         "label_nl": "Industriële onderhoudsdiensten",
         "label_en": "Industrial maintenance services",
         "nace_prefixes": ["3312", "3320"],
+        "legacy_nace_prefixes": ["3312", "3320"],
     },
 ]
 
@@ -123,6 +130,19 @@ def nace_codes_for_sectors(codes: List[str]) -> List[str]:
             prefixes.append(value)
     # de-duplicate, keep order
     return list(dict.fromkeys(prefixes))
+
+
+def mock_nace_prefixes(prefixes: List[str]) -> List[str]:
+    """Extend NACE-BEL 2025 prefixes with the 2008 codes used by demo fixtures."""
+    out = list(prefixes or [])
+    for preset in SECTOR_PRESETS:
+        if any(p in preset["nace_prefixes"] for p in out):
+            out.extend(preset.get("legacy_nace_prefixes") or [])
+        else:
+            for p in out:
+                if p in (preset.get("legacy_nace_prefixes") or []):
+                    out.extend(preset["nace_prefixes"])
+    return list(dict.fromkeys(out))
 
 
 SECTOR_PRESETS_BY_ID = {p["id"]: p for p in SECTOR_PRESETS}
@@ -193,6 +213,22 @@ def cache_ttl_hours() -> float:
 
 def preview_rate_limit() -> int:
     return max(1, int_env("PREVIEW_RATE_LIMIT_PER_IP_PER_DAY", 10))
+
+
+def report_rate_limit() -> int:
+    return max(1, int_env("REPORT_RATE_LIMIT_PER_IP_PER_DAY", 25))
+
+
+def radar_rate_limit() -> int:
+    return max(1, int_env("RADAR_RATE_LIMIT_PER_IP_PER_DAY", 10))
+
+
+def radar_scan_limit() -> int:
+    return max(1, int_env("RADAR_SCAN_LIMIT", 10))
+
+
+def radar_scan_workers() -> int:
+    return max(1, min(8, int_env("RADAR_SCAN_WORKERS", 4)))
 
 
 def trust_proxy_headers() -> bool:

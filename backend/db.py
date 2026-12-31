@@ -257,7 +257,9 @@ CREATE TABLE IF NOT EXISTS radar_subscriptions (
     updated_at TEXT NOT NULL,
     access_token TEXT UNIQUE,
     last_export_path TEXT,
-    last_export_at TEXT
+    last_export_at TEXT,
+    last_matches_json TEXT NOT NULL DEFAULT '[]',
+    last_meta_json TEXT NOT NULL DEFAULT '{}'
 );
 CREATE INDEX IF NOT EXISTS idx_radar_sub_status ON radar_subscriptions(status, next_run_at);
 
@@ -314,6 +316,11 @@ def init_db() -> None:
         doc_cols = {r["name"] for r in conn.execute("PRAGMA table_info(doc_chunks)").fetchall()}
         if "source_hash" not in doc_cols:
             conn.execute("ALTER TABLE doc_chunks ADD COLUMN source_hash TEXT NOT NULL DEFAULT ''")
+        radar_cols = {r["name"] for r in conn.execute("PRAGMA table_info(radar_subscriptions)").fetchall()}
+        if "last_matches_json" not in radar_cols:
+            conn.execute("ALTER TABLE radar_subscriptions ADD COLUMN last_matches_json TEXT NOT NULL DEFAULT '[]'")
+        if "last_meta_json" not in radar_cols:
+            conn.execute("ALTER TABLE radar_subscriptions ADD COLUMN last_meta_json TEXT NOT NULL DEFAULT '{}'")
         conn.commit()
 
 
@@ -1438,6 +1445,7 @@ _RADAR_FIELDS = {
     "email", "company_name", "lang", "stripe_customer_id", "stripe_subscription_id", "status",
     "sector_nace_codes", "region", "min_equity_eur", "min_net_income_eur", "min_years_active",
     "sent_enterprises_json", "last_run_at", "next_run_at", "last_export_path", "last_export_at",
+    "last_matches_json", "last_meta_json",
 }
 
 
@@ -1472,6 +1480,14 @@ def _radar_from_row(row: Optional[sqlite3.Row]) -> Optional[Dict[str, Any]]:
         d["sent_enterprises"] = json.loads(row["sent_enterprises_json"] or "[]")
     except Exception:
         d["sent_enterprises"] = []
+    try:
+        d["last_matches"] = json.loads(row["last_matches_json"] or "[]")
+    except Exception:
+        d["last_matches"] = []
+    try:
+        d["last_meta"] = json.loads(row["last_meta_json"] or "{}")
+    except Exception:
+        d["last_meta"] = {}
     return d
 
 

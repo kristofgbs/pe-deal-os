@@ -32,20 +32,34 @@ from main import app  # noqa: E402
 # demo seed exist on cold start. Both calls are idempotent.
 db.init_db()
 seed.seed()
+try:
+    seed.ensure_kbo_seed()
+except Exception:
+    pass
 
 # Serverless has no shared disk: mirror SQLite + report files to a private
 # Vercel Blob store around every API call so all instances see the same state.
 if blob_sync.enabled():
     _REPORT_PATH = re.compile(r"^/api/public/reports/([^/]+)/(pdf|xlsx)$")
+    _RADAR_EXPORT_PATH = re.compile(r"^/api/public/radar/exports/([^/]+)$")
 
     @app.middleware("http")
     async def _blob_state_middleware(request, call_next):
         if not request.url.path.startswith("/api/"):
             return await call_next(request)
         await asyncio.to_thread(blob_sync.pull)
+        # The pulled database may predate the bundled radar seed list; import it
+        # once so live sector scans always have candidates.
+        try:
+            await asyncio.to_thread(seed.ensure_kbo_seed)
+        except Exception:
+            pass
         match = _REPORT_PATH.match(request.url.path)
         if match:
             await asyncio.to_thread(blob_sync.pull_report_file, match.group(1), match.group(2))
+        radar_match = _RADAR_EXPORT_PATH.match(request.url.path)
+        if radar_match:
+            await asyncio.to_thread(blob_sync.pull_radar_export, radar_match.group(1))
         response = await call_next(request)
         await asyncio.to_thread(blob_sync.push)
         return response

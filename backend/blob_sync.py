@@ -144,6 +144,32 @@ def push() -> None:
             _log(f"push failed: {exc!r}")
 
 
+def _pull_rel(rel: str) -> None:
+    """Download one report artefact from Blob when it is not on local disk yet."""
+    import db
+
+    if not rel:
+        return
+    root = os.path.realpath(db.REPORTS_DIR)
+    local = os.path.realpath(os.path.join(root, rel))
+    if not local.startswith(root + os.sep):
+        return
+    key = rel.replace(os.sep, "/")
+    if os.path.isfile(local):
+        _synced_files.add(key)
+        return
+    blob = _blobs()
+    try:
+        result = blob.get_blob(
+            _fresh(f"praes/{_REPORT_PREFIX}/{key}"),
+            access="private",
+        )
+    except blob.BlobNotFoundError:
+        return
+    _write_atomic(local, result.body)
+    _synced_files.add(key)
+
+
 def pull_report_file(access_token: str, kind: str) -> None:
     """Fetch a report PDF/XLSX from Blob if this instance does not have it yet."""
     try:
@@ -153,24 +179,19 @@ def pull_report_file(access_token: str, kind: str) -> None:
         if not order or order.get("status") != "ready":
             return
         rel = order.get("pdf_path") if kind == "pdf" else order.get("xlsx_path")
-        if not rel:
-            return
-        root = os.path.realpath(db.REPORTS_DIR)
-        local = os.path.realpath(os.path.join(root, rel))
-        if not local.startswith(root + os.sep):
-            return
-        if os.path.isfile(local):
-            _synced_files.add(rel.replace(os.sep, "/"))
-            return
-        blob = _blobs()
-        try:
-            result = blob.get_blob(
-                _fresh(f"praes/{_REPORT_PREFIX}/{rel.replace(os.sep, '/')}"),
-                access="private",
-            )
-        except blob.BlobNotFoundError:
-            return
-        _write_atomic(local, result.body)
-        _synced_files.add(rel.replace(os.sep, "/"))
+        _pull_rel(str(rel or ""))
     except Exception as exc:
         _log(f"report pull failed: {exc!r}")
+
+
+def pull_radar_export(access_token: str) -> None:
+    """Fetch a radar Excel export from Blob if this instance does not have it yet."""
+    try:
+        import db
+
+        sub = db.get_radar_subscription_by_token(access_token)
+        if not sub:
+            return
+        _pull_rel(str(sub.get("last_export_path") or ""))
+    except Exception as exc:
+        _log(f"radar export pull failed: {exc!r}")

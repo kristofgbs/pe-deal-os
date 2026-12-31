@@ -5,13 +5,13 @@
 
 import type { MouseEvent as ReactMouseEvent } from "react";
 import type {
-  CheckoutRadarResponse,
-  CheckoutReportResponse,
+  FreeReportResponse,
   Lang,
-  MockPayResponse,
   PreviewResponse,
   PublicConfig,
   PublicReportResponse,
+  RadarCreateResponse,
+  RadarViewResponse,
 } from "./publicTypes";
 
 export class PublicApiError extends Error {
@@ -85,20 +85,12 @@ export const publicApi = {
       method: "POST",
       body: JSON.stringify({ enterprise_number, lang }),
     }),
-  checkoutReport: (payload: {
-    enterprise_number: string;
-    email: string;
-    lang: Lang;
-    instant_delivery_waiver: boolean;
-  }) =>
-    request<CheckoutReportResponse>("/api/public/checkout/report", {
+  createReport: (payload: { enterprise_number: string; lang: Lang }) =>
+    request<FreeReportResponse>("/api/public/report", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
-  mockPayReport: (orderId: string) =>
-    request<MockPayResponse>(`/api/public/mock-pay/${encodeURIComponent(orderId)}`, { method: "POST" }),
-  checkoutRadar: (payload: {
-    email: string;
+  createRadar: (payload: {
     company_name?: string;
     lang: Lang;
     sector_nace_codes: string[];
@@ -107,21 +99,15 @@ export const publicApi = {
     min_net_income_eur?: number | null;
     min_years_active?: number | null;
   }) =>
-    request<CheckoutRadarResponse>("/api/public/checkout/radar", {
+    request<RadarCreateResponse>("/api/public/radar", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
-  mockPayRadar: (subscriptionId: number) =>
-    request<MockPayResponse>(`/api/public/mock-pay/radar/${subscriptionId}`, { method: "POST" }),
+  radar: (token: string) => request<RadarViewResponse>(`/api/public/radar/${encodeURIComponent(token)}`),
   inquiry: (payload: { name: string; firm?: string; email: string; criteria_text: string; lang: Lang }) =>
     request<{ ok: boolean; inquiry_id: number; message: string }>("/api/public/inquiries/custom-radar", {
       method: "POST",
       body: JSON.stringify(payload),
-    }),
-  billingPortal: (email: string, lang: Lang) =>
-    request<{ ok: boolean; message: string }>("/api/public/billing-portal", {
-      method: "POST",
-      body: JSON.stringify({ email, lang }),
     }),
   report: (token: string) => request<PublicReportResponse>(`/api/public/reports/${encodeURIComponent(token)}`),
 };

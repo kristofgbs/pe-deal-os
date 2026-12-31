@@ -317,6 +317,158 @@ def create_radar_checkout(payload: Dict[str, Any]) -> Dict[str, Any]:
 
 
 # --------------------------------------------------------------------------- #
+# Free mode: full report and weekly radar without payment or account
+# --------------------------------------------------------------------------- #
+def _validate_radar_payload(payload: Dict[str, Any], require_email: bool) -> Dict[str, Any]:
+    payload = payload or {}
+    email = str(payload.get("email") or "").strip()
+    if email and not _valid_email(email):
+        raise ValueError("A valid email address is required. / Geldig e-mailadres vereist.")
+    if require_email and not email:
+        raise ValueError("A valid email address is required. / Geldig e-mailadres vereist.")
+    lang = "en" if str(payload.get("lang") or "").lower() == "en" else "nl"
+    company_name = str(payload.get("company_name") or "").strip()[:200] or None
+
+    raw_sectors = payload.get("sector_nace_codes")
+    if not isinstance(raw_sectors, list) or not raw_sectors:
+        raise ValueError("Pick at least one sector. / Kies minstens één sector.")
+    if len(raw_sectors) > 8:
+        raise ValueError("Too many sectors selected (max 8).")
+    clean_sectors = [str(s).strip().lower() for s in raw_sectors if str(s).strip()]
+    if not config.nace_codes_for_sectors(clean_sectors):
+        raise ValueError("Unknown sector selection. / Onbekende sectorkeuze.")
+
+    region = _REGION_ALIASES.get(str(payload.get("region") or "all").strip().lower())
+    if not region:
+        raise ValueError("Invalid region. / Ongeldige regio.")
+
+    def _opt_number(key: str, allow_int: bool = False) -> Optional[float]:
+        v = payload.get(key)
+        if v in (None, ""):
+            return None
+        try:
+            num = float(v)
+        except (TypeError, ValueError):
+            raise ValueError(f"{key} must be a number.")
+        if num < 0 or num != num or num > 1e12:
+            raise ValueError(f"{key} must be a non-negative number.")
+        return int(num) if allow_int else num
+
+    return {
+        "email": email,
+        "lang": lang,
+        "company_name": company_name,
+        "sector_nace_codes": clean_sectors,
+        "region": region,
+        "min_equity_eur": _opt_number("min_equity_eur"),
+        "min_net_income_eur": _opt_number("min_net_income_eur"),
+        "min_years_active": _opt_number("min_years_active", allow_int=True),
+    }
+
+
+def create_free_report(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """Create and generate a full IC dossier for free — no email or payment."""
+    payload = payload or {}
+    try:
+        ent = kbo_adapter.normalize_enterprise_number(payload.get("enterprise_number"))
+    except kbo_adapter.KboValidationError as exc:
+        raise ValueError(str(exc))
+    lang = "en" if str(payload.get("lang") or "").lower() == "en" else "nl"
+    email = str(payload.get("email") or "").strip()
+    email = email if _valid_email(email) else ""
+
+    company = kbo_adapter.fetch_company(ent)  # raises CompanyNotFound / Provider errors
+    metrics = scoring.compute_metrics(company)
+    flags = scoring.generate_red_flags(company, metrics)
+    score = scoring.acquisition_score(company, metrics, flags)
+
+    order_id = str(uuid.uuid4())
+    access_token = secrets.token_urlsafe(32)
+    company_snapshot = {k: company.get(k) for k in (
+        "enterprise_number", "formatted_number", "name", "legal_form", "status", "start_date",
+        "years_active", "municipality", "region", "nace_codes", "company_size_category", "data_source",
+    )}
+    db.create_report_order({
+        "id": order_id,
+        "enterprise_number": ent,
+        "email": email,
+        "lang": lang,
+        "status": "paid_generating",
+        "access_token": access_token,
+        "amount_cents": 0,
+        "currency": config.CURRENCY,
+        "company_snapshot": company_snapshot,
+        "metrics": {
+            "metrics": metrics,
+            "red_flag_count": len(flags),
+            "score_preview": {"total": score["total"], "band": score["band"]},
+        },
+        "instant_delivery_waiver": False,
+    })
+    db.audit_log(
+        actor="public_report", action="free_report_requested", sensitivity="public",
+        details={"order_id": order_id, "enterprise_number": ent, "lang": lang, "amount_cents": 0},
+    )
+    _start_report_fulfilment(order_id)
+    order = db.get_report_order(order_id) or {}
+    status = order.get("status")
+    return {
+        "ok": status == "ready",
+        "order_id": order_id,
+        "status": status,
+        "access_token": access_token,
+        "report_url": f"/report/{access_token}",
+        "amount_cents": 0,
+        "currency": config.CURRENCY,
+        "message": None if status == "ready" else (
+            order.get("error_message") if status == "failed" else "Generating dossier…"
+        ),
+    }
+
+
+def create_free_radar(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """Activate a free weekly sector screening and run the first scan inline."""
+    clean = _validate_radar_payload(payload, require_email=False)
+    access_token = secrets.token_urlsafe(24)
+    now = _now_iso()
+    sub_id = db.create_radar_subscription({
+        **clean,
+        "status": "active",
+        "next_run_at": now,
+        "access_token": access_token,
+    })
+    db.audit_log(
+        actor="public_radar", action="free_radar_created", sensitivity="public",
+        details={"subscription_id": sub_id, "region": clean["region"], "sector_nace_codes": clean["sector_nace_codes"]},
+    )
+    run_error: Optional[str] = None
+    try:
+        import radar
+
+        sub = db.get_radar_subscription(sub_id)
+        if sub:
+            radar.run_for_subscription(sub, trigger="initial")
+    except Exception as exc:
+        run_error = str(exc)[:300]
+        db.audit_log(actor="public_radar", action="radar_error", sensitivity="public", details={"subscription_id": sub_id, "error": run_error})
+
+    fresh = db.get_radar_subscription(sub_id) or {}
+    return {
+        "ok": run_error is None,
+        "subscription_id": sub_id,
+        "status": fresh.get("status", "active"),
+        "access_token": access_token,
+        "radar_url": f"/radar?t={access_token}",
+        "export_url": f"/api/public/radar/exports/{access_token}" if fresh.get("last_export_path") else None,
+        "matches": fresh.get("last_matches") or [],
+        "meta": fresh.get("last_meta") or {},
+        "amount_cents_monthly": 0,
+        "currency": config.CURRENCY,
+        "message": run_error and f"First scan failed: {run_error}" or None,
+    }
+
+
+# --------------------------------------------------------------------------- #
 # Simulated test checkout (HARD-BLOCKED in live mode)
 # --------------------------------------------------------------------------- #
 def _assert_mock_pay_allowed() -> None:
@@ -377,17 +529,21 @@ def fulfill_report_order(order_id: str) -> None:
         report_url = f"{config.base_url()}/report/{order['access_token']}"
         company_snap = payload.get("company") or {}
         email_info = {**order, "company_name": company_snap.get("name"), "formatted_number": company_snap.get("formatted_number")}
-        try:
-            tpl = mailer.report_ready_email(email_info, report_url)
-            res = mailer.send_email(order["email"], tpl["subject"], tpl["html"], tpl["text"], kind="report_ready")
-            if res.get("status") == "sent":
-                db.update_report_order(order_id, email_sent_at=_now_iso())
-        except Exception as exc:
-            db.audit_log(actor="fulfilment", action="email_error", sensitivity="public", details={"order_id": order_id, "kind": "report_ready", "error": str(exc)[:300]})
+        recipient = str(order.get("email") or "").strip()
+        # Email is optional: free reports are delivered on the report page, so
+        # only send a message when a valid address was supplied.
+        if _valid_email(recipient):
+            try:
+                tpl = mailer.report_ready_email(email_info, report_url)
+                res = mailer.send_email(recipient, tpl["subject"], tpl["html"], tpl["text"], kind="report_ready")
+                if res.get("status") == "sent":
+                    db.update_report_order(order_id, email_sent_at=_now_iso())
+            except Exception as exc:
+                db.audit_log(actor="fulfilment", action="email_error", sensitivity="public", details={"order_id": order_id, "kind": "report_ready", "error": str(exc)[:300]})
         try:
             alert = mailer.owner_alert_email(
-                f"New paid report: {company_snap.get('name')} (€{config.PRICING_EUR['report_eur']})",
-                [f"Order: {order_id}", f"Company: {company_snap.get('name')} ({ent})", f"Buyer: {order['email']}", f"Mode: {'mock' if config.mock_mode() else 'live'}"],
+                f"New report: {company_snap.get('name')}",
+                [f"Order: {order_id}", f"Company: {company_snap.get('name')} ({ent})", f"Buyer: {recipient or '—'}", f"Mode: {'mock' if config.mock_mode() else 'live'}"],
                 lang="en",
             )
             if alert:
@@ -400,7 +556,7 @@ def fulfill_report_order(order_id: str) -> None:
         try:
             alert = mailer.owner_alert_email(
                 f"Report generation FAILED: {ent}",
-                [f"Order: {order_id}", f"Buyer: {order['email']}", f"Error: {str(exc)[:300]}", "The buyer has not received a report. Retry or refund manually."],
+                [f"Order: {order_id}", f"Buyer: {order.get('email') or '—'}", f"Error: {str(exc)[:300]}", "The report was not generated. Retry from the audit log."],
                 lang="en",
             )
             if alert:

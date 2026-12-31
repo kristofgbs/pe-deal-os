@@ -7,6 +7,12 @@
       "includeFiles": "{backend,frontend/dist}/**"
     }
   },
+  "crons": [
+    {
+      "path": "/api/cron/radar",
+      "schedule": "0 5 * * *"
+    }
+  ],
   "rewrites": [
     {
       "source": "/(.*)",

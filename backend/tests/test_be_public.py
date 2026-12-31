@@ -238,4 +238,4 @@ def test_preview_uses_real_public_data_without_mock(monkeypatch):
     cfg = client.get("/api/public/config").json()
     assert cfg["mock_public_data"] is False
     assert cfg["sample_companies"] == []
-    assert cfg["checkout_mode"] == "unavailable"
+    assert cfg["checkout_mode"] == "free"

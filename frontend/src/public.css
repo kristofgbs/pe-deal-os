@@ -968,3 +968,63 @@
 
 .preview-unavailable-note { margin-top: 10px; font-size: 12px; line-height: 1.5; color: var(--muted); }
 .site .pricing-unavailable-note { margin: 20px auto 0; max-width: 620px; text-align: center; font-size: 13px; line-height: 1.5; color: var(--muted); }
+
+/* ==========================================================================
+   Free weekly radar: results table & stats
+   ========================================================================== */
+.radar-state {
+  display: flex; align-items: center; gap: 12px; justify-content: center;
+  padding: 64px 0; color: var(--muted);
+}
+.radar-state p { margin: 0; }
+.radar-results { display: flex; flex-direction: column; gap: 24px; }
+.radar-results-head {
+  display: flex; align-items: flex-end; justify-content: space-between;
+  gap: 24px; flex-wrap: wrap;
+}
+.radar-result-filters {
+  font-size: 12px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--accent);
+}
+.radar-result-permalink { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+.radar-result-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.radar-result-stats {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+}
+.radar-result-stats > div {
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 18px 20px 18px 0;
+}
+.radar-result-stats > div + div { padding-left: 20px; border-left: 1px solid var(--line); }
+.stat-label {
+  font-size: 10px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--muted);
+}
+.stat-value { font-size: 30px; line-height: 1.1; }
+.stat-value-sm { font-size: 15px; padding-top: 8px; }
+.radar-table-wrap { border: 1px solid var(--line); }
+.radar-table { min-width: 980px; }
+.radar-table th, .radar-table td { vertical-align: top; }
+.radar-company { display: block; font-weight: 600; }
+.radar-company-num { display: block; font-size: 11px; color: var(--muted); font-family: var(--mono); margin-top: 2px; }
+.radar-score {
+  display: inline-block; min-width: 34px; text-align: center; font-weight: 700;
+  font-size: 15px; padding: 2px 6px; border: 1px solid currentColor;
+}
+.radar-score.band-strong { color: #1d5c3a; }
+.radar-score.band-moderate { color: #8a6414; }
+.radar-score.band-weak { color: #8c2f24; }
+.radar-band { display: block; font-size: 11px; color: var(--muted); margin-top: 4px; }
+.radar-nace { font-size: 12px; color: var(--muted); max-width: 180px; }
+.radar-flags-cell { font-size: 12px; color: var(--muted); max-width: 240px; }
+.radar-empty {
+  border: 1px solid var(--line); padding: 40px; text-align: center;
+}
+.radar-empty h2 { margin: 0 0 8px; font-size: 24px; }
+.radar-empty p { margin: 0; color: var(--muted); }
+@media (max-width: 760px) {
+  .radar-result-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .radar-result-stats > div:nth-child(3) { padding-left: 0; border-left: 0; border-top: 1px solid var(--line); }
+  .radar-result-stats > div:nth-child(4) { border-top: 1px solid var(--line); }
+}

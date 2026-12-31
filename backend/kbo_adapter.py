@@ -2269,12 +2269,13 @@ def search_companies(
     region = (region or "all").lower()
 
     if provider == "mock":
+        mock_prefixes = config.mock_nace_prefixes(prefixes)
         out: List[Dict[str, Any]] = []
         for c in _mock_db().values():
             if region != "all" and (c.get("region") or "").lower() != region:
                 continue
             codes = [n.get("code", "") for n in c.get("nace_codes") or []]
-            if prefixes and not any(code.startswith(p) for code in codes for p in prefixes):
+            if mock_prefixes and not any(code.startswith(p) for code in codes for p in mock_prefixes):
                 continue
             if str(c.get("status") or "").lower() not in ("active", "actief"):
                 continue
