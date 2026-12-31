@@ -1,4 +1,5 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode, type MouseEvent as ReactMouseEvent } from "react";
+import { Menu, X } from "lucide-react";
 import { navigate, spaClick } from "./publicApi";
 import BrandMark from "./Brand";
 import type { TFunc } from "./i18n";
@@ -9,6 +10,13 @@ interface LangProps {
   setLang: (lang: Lang) => void;
   t: TFunc;
 }
+
+const NAV_LINKS = [
+  { href: "/werkwijze", key: "nav.how" },
+  { href: "/waarom-gratis", key: "nav.why" },
+  { href: "/toegang", key: "nav.pricing" },
+  { href: "/radar", key: "nav.radar" },
+] as const;
 
 export function LangToggle({ lang, setLang, t }: LangProps) {
   return (
@@ -34,17 +42,6 @@ export function LangToggle({ lang, setLang, t }: LangProps) {
   );
 }
 
-function goSection(id: string) {
-  const scroll = () => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
-  if (window.location.pathname !== "/") {
-    navigate("/");
-    window.setTimeout(scroll, 80);
-  } else {
-    window.history.replaceState({}, "", `/#${id}`);
-    scroll();
-  }
-}
-
 export function Brand({ t, onClick, inverted = false }: { t: TFunc; onClick?: () => void; inverted?: boolean }) {
   return (
     <a className="site-brand" href="/" onClick={(e) => { e.preventDefault(); if (onClick) onClick(); else navigate("/"); }}>
@@ -57,36 +54,87 @@ export function Brand({ t, onClick, inverted = false }: { t: TFunc; onClick?: ()
   );
 }
 
+function isActivePath(href: string): boolean {
+  const p = window.location.pathname;
+  if (href === "/radar") return p === "/radar" || p.startsWith("/radar/");
+  return p === href || p.startsWith(`${href}/`);
+}
+
 interface HeaderProps extends LangProps {
   config: PublicConfig | null;
 }
 
 export function SiteHeader({ lang, setLang, t, config }: HeaderProps) {
+  const [open, setOpen] = useState(false);
+
   useEffect(() => {
-    // honour /#section deep links from other pages
-    if (window.location.pathname === "/" && window.location.hash) {
-      const id = window.location.hash.slice(1);
-      window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
-    }
-  }, []);
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  const closeAnd = (to: string) => (e: ReactMouseEvent) => {
+    setOpen(false);
+    spaClick(to)(e);
+  };
 
   return (
     <header className="site-header">
       <div className="site-container site-header-inner">
-        <Brand t={t} />
+        <Brand t={t} onClick={() => setOpen(false)} />
         <nav className="site-nav" aria-label="Hoofdnavigatie">
-          <a href="/#hoe" onClick={(e) => { e.preventDefault(); goSection("hoe"); }}>{t("nav.how")}</a>
-          <a href="/#gratis" onClick={(e) => { e.preventDefault(); goSection("gratis"); }}>{t("nav.why")}</a>
-          <a href="/#prijzen" onClick={(e) => { e.preventDefault(); goSection("prijzen"); }}>{t("nav.pricing")}</a>
-          <a href="/radar" onClick={spaClick("/radar")}>{t("nav.radar")}</a>
+          {NAV_LINKS.map((l) => (
+            <a
+              key={l.href}
+              href={l.href}
+              className={isActivePath(l.href) ? "active" : ""}
+              aria-current={isActivePath(l.href) ? "page" : undefined}
+              onClick={closeAnd(l.href)}
+            >
+              {t(l.key)}
+            </a>
+          ))}
         </nav>
         <div className="site-header-actions">
           <LangToggle lang={lang} setLang={setLang} t={t} />
           <a className="site-header-workspace" href="/workspace" onClick={spaClick("/workspace")}>
             {t("nav.workspace")}
           </a>
+          <button
+            type="button"
+            className="site-menu-btn"
+            aria-expanded={open}
+            aria-controls="mobile-nav"
+            aria-label={open ? t("nav.close") : t("nav.menu")}
+            onClick={() => setOpen((v) => !v)}
+          >
+            {open ? <X size={19} /> : <Menu size={19} />}
+          </button>
         </div>
       </div>
+      {open && (
+        <>
+          <div className="mobile-nav-backdrop" onClick={() => setOpen(false)} />
+          <nav id="mobile-nav" className="mobile-nav" aria-label="Mobiele navigatie">
+            {NAV_LINKS.map((l) => (
+              <a
+                key={l.href}
+                href={l.href}
+                className={isActivePath(l.href) ? "active" : ""}
+                onClick={closeAnd(l.href)}
+              >
+                {t(l.key)}
+              </a>
+            ))}
+            <a className="mobile-nav-workspace" href="/workspace" onClick={closeAnd("/workspace")}>
+              {t("nav.workspace")} <span aria-hidden="true">↗</span>
+            </a>
+          </nav>
+        </>
+      )}
       {config?.mock_public_data && (
         <div className="mock-ribbon">{t("footer.mock")}</div>
       )}
@@ -114,22 +162,29 @@ export function SiteFooter({ t, config }: FooterProps) {
           </div>
           <div className="footer-col">
             <h4>{t("footer.product")}</h4>
-            <a href="/#hoe" onClick={(e) => { e.preventDefault(); navigate("/"); window.setTimeout(() => document.getElementById("hoe")?.scrollIntoView({ behavior: "smooth" }), 80); }}>
-              {t("nav.how")}
-            </a>
-            <a href="/#gratis" onClick={(e) => { e.preventDefault(); navigate("/"); window.setTimeout(() => document.getElementById("gratis")?.scrollIntoView({ behavior: "smooth" }), 80); }}>
-              {t("footer.why")}
-            </a>
-            <a href="/#prijzen" onClick={(e) => { e.preventDefault(); navigate("/"); window.setTimeout(() => document.getElementById("prijzen")?.scrollIntoView({ behavior: "smooth" }), 80); }}>
-              {t("nav.pricing")}
-            </a>
-            <a href="/radar" onClick={spaClick("/radar")}>{t("nav.radar")}</a>
+            {NAV_LINKS.map((l) => (
+              <a key={l.href} href={l.href} onClick={spaClick(l.href)}>
+                {t(l.key)}
+              </a>
+            ))}
             {config?.pro_kit_url && (
               <a href={config.pro_kit_url} target="_blank" rel="noopener noreferrer">
                 {t("footer.prokit")} ↗
               </a>
             )}
             <a href="/workspace" onClick={spaClick("/workspace")}>{t("footer.workspace")}</a>
+          </div>
+          <div className="footer-col">
+            <h4>{t("footer.more")}</h4>
+            <a href="https://www.linkedin.com/in/kristofgb/" target="_blank" rel="noopener noreferrer">
+              {t("footer.linkedin")} ↗
+            </a>
+            <a href="https://keltes.com/" target="_blank" rel="noopener noreferrer">
+              {t("footer.keltes")} ↗
+            </a>
+            <a href="https://mailyen.com/" target="_blank" rel="noopener noreferrer">
+              {t("footer.mailyen")} ↗
+            </a>
           </div>
           <div className="footer-col">
             <h4>{t("footer.legal")}</h4>

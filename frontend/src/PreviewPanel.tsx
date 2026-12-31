@@ -21,6 +21,7 @@ import {
   type TFunc,
 } from "./i18n";
 import type { Lang, PreviewResponse } from "./publicTypes";
+import { spaClick } from "./publicApi";
 
 interface Props {
   data: PreviewResponse;
@@ -180,11 +181,8 @@ export default function PreviewPanel({ data, lang, t, onUnlock, onReset }: Props
             </button>
             <a
               className="text-link"
-              href="#prijzen"
-              onClick={(e) => {
-                e.preventDefault();
-                document.querySelector("#prijzen")?.scrollIntoView({ behavior: "smooth", block: "start" });
-              }}
+              href="/werkwijze"
+              onClick={spaClick("/werkwijze")}
             >
               <Building2 size={14} /> {t("preview.moreInfo")}
             </a>

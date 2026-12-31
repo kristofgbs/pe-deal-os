@@ -1,14 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
+  Activity,
   ArrowRight,
   ArrowUpRight,
-  Braces,
-  Check,
-  CheckCircle2,
-  Database,
   FileText,
   Landmark,
-  Layers,
   Loader2,
   Lock,
   Search,
@@ -17,20 +13,20 @@ import {
   Workflow,
   X,
 } from "lucide-react";
-import { kboClientIssue, publicApi, PublicApiError } from "./publicApi";
+import { kboClientIssue, navigate, publicApi, PublicApiError, spaClick } from "./publicApi";
 import { makeT } from "./i18n";
 import type { Lang, PreviewResponse, PublicConfig } from "./publicTypes";
 import { PageShell } from "./SiteChrome";
 import PreviewPanel from "./PreviewPanel";
 import ReportCheckoutModal from "./ReportCheckoutModal";
 import { RadarForm } from "./RadarForm";
+import AccessCards from "./components/AccessCards";
+import DossierSample from "./components/DossierSample";
 
 interface Props {
   lang: Lang;
   setLang: (lang: Lang) => void;
 }
-
-const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 export default function PublicSite({ lang, setLang }: Props) {
   const t = useMemo(() => makeT(lang), [lang]);
@@ -46,11 +42,6 @@ export default function PublicSite({ lang, setLang }: Props) {
 
   const [reportModal, setReportModal] = useState<{ open: boolean; number: string }>({ open: false, number: "" });
   const [radarOpen, setRadarOpen] = useState(false);
-
-  const [inquiry, setInquiry] = useState({ name: "", firm: "", email: "", criteria: "" });
-  const [inqBusy, setInqBusy] = useState(false);
-  const [inqError, setInqError] = useState("");
-  const [inqSuccess, setInqSuccess] = useState("");
 
   useEffect(() => {
     publicApi
@@ -135,108 +126,91 @@ export default function PublicSite({ lang, setLang }: Props) {
     setReportModal({ open: true, number: ent || preview?.company.enterprise_number || number || "" });
   };
 
-  const submitInquiry = async (e: FormEvent) => {
-    e.preventDefault();
-    setInqError("");
-    if (inquiry.name.trim().length < 2) {
-      setInqError(lang === "nl" ? "Vul je naam in." : "Enter your name.");
-      return;
-    }
-    if (!EMAIL_RE.test(inquiry.email.trim())) {
-      setInqError(lang === "nl" ? "Vul een geldig e-mailadres in." : "Enter a valid email address.");
-      return;
-    }
-    if (inquiry.criteria.trim().length < 10) {
-      setInqError(lang === "nl" ? "Beschrijf je criteria in minstens 10 tekens." : "Describe your criteria in at least 10 characters.");
-      return;
-    }
-    setInqBusy(true);
-    try {
-      const res = await publicApi.inquiry({
-        name: inquiry.name.trim(),
-        firm: inquiry.firm.trim() || undefined,
-        email: inquiry.email.trim(),
-        criteria_text: inquiry.criteria.trim(),
-        lang,
-      });
-      setInqSuccess(res.message);
-    } catch (err) {
-      setInqError(err instanceof PublicApiError ? err.message : lang === "nl" ? "Er ging iets mis." : "Something went wrong.");
-    } finally {
-      setInqBusy(false);
-    }
-  };
+  const overviewCards = [
+    { href: "/werkwijze", icon: <Workflow size={18} />, n: "01", title: t("home.overview.c1.title"), text: t("home.overview.c1.text"), cta: t("home.overview.cta1") },
+    { href: "/waarom-gratis", icon: <Sparkles size={18} />, n: "02", title: t("home.overview.c2.title"), text: t("home.overview.c2.text"), cta: t("home.overview.cta2") },
+    { href: "/toegang", icon: <FileText size={18} />, n: "03", title: t("home.overview.c3.title"), text: t("home.overview.c3.text"), cta: t("home.overview.cta3") },
+    { href: "/radar", icon: <Activity size={18} />, n: "04", title: t("home.overview.c4.title"), text: t("home.overview.c4.text"), cta: t("home.overview.cta4") },
+  ];
 
   return (
     <PageShell lang={lang} setLang={setLang} t={t} config={config}>
       {/* ---------------------------------------------------------------- hero */}
-      <section className="hero">
-        <div className="site-container hero-inner">
-          <div className="overline hero-overline">
-            <span className="rule-dot" /> {t("hero.eyebrow")}
+      <section className="hero" id="search">
+        <div className="site-container">
+          <div className="home-hero-grid">
+            <div className="home-hero-copy">
+              <div className="overline hero-overline">
+                <span className="rule-dot" /> {t("hero.eyebrow")}
+              </div>
+              <h1 className="serif hero-title">{t("hero.title")}</h1>
+              <p className="hero-lead">{t("hero.lead")}</p>
+
+              <form className="search-form" onSubmit={submitPreview} noValidate>
+                <label htmlFor="kbo-input" className="sr-only">{t("hero.inputLabel")}</label>
+                <div className="search-box">
+                  <Search size={18} className="search-icon" aria-hidden="true" />
+                  <input
+                    id="kbo-input"
+                    ref={inputRef}
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder={t("hero.placeholder")}
+                    value={number}
+                    onChange={(e) => setNumber(e.target.value)}
+                    aria-describedby="kbo-hint"
+                  />
+                  <button type="submit" className="btn btn-primary btn-lg search-submit" disabled={loading}>
+                    {loading ? <Loader2 size={16} className="spin" /> : <ArrowRight size={16} />}
+                    {loading ? t("hero.loading") : t("hero.cta")}
+                  </button>
+                </div>
+                <div id="kbo-hint" className="search-hint">
+                  {t("hero.inputLabel")} · bv. 0403.170.701 of BE 0403.170.701
+                </div>
+              </form>
+
+              {error && !preview && (
+                <div className="inline-error" role="alert">
+                  {error}
+                </div>
+              )}
+              {configError && (
+                <div className="inline-error" role="alert">
+                  {lang === "nl"
+                    ? "De server is even niet bereikbaar. Probeer het zo opnieuw."
+                    : "The server is temporarily unreachable. Please try again shortly."}
+                </div>
+              )}
+
+              {config && config.sample_companies.length > 0 && (
+                <div className="sample-row">
+                  <span className="sample-label">{t("hero.samples")}</span>
+                  {config.sample_companies.slice(0, 4).map((s) => (
+                    <button
+                      key={s.enterprise_number}
+                      type="button"
+                      className="sample-chip"
+                      onClick={() => {
+                        setNumber(s.formatted_number);
+                        runPreview(s.enterprise_number);
+                      }}
+                    >
+                      <strong>{s.name}</strong>
+                      <span>{s.formatted_number}</span>
+                    </button>
+                  ))}
+                  <span className="sample-note">{t("hero.samplesNote")}</span>
+                </div>
+              )}
+            </div>
+
+            <div className="home-hero-aside">
+              <DossierSample t={t} />
+            </div>
           </div>
-          <h1 className="serif hero-title">{t("hero.title")}</h1>
-          <p className="hero-lead">{t("hero.lead")}</p>
-
-          <form className="search-form" onSubmit={submitPreview} noValidate>
-            <label htmlFor="kbo-input" className="sr-only">{t("hero.inputLabel")}</label>
-            <div className="search-box">
-              <Search size={18} className="search-icon" aria-hidden="true" />
-              <input
-                id="kbo-input"
-                ref={inputRef}
-                type="text"
-                inputMode="numeric"
-                autoComplete="off"
-                spellCheck={false}
-                placeholder={t("hero.placeholder")}
-                value={number}
-                onChange={(e) => setNumber(e.target.value)}
-                aria-describedby="kbo-hint"
-              />
-              <button type="submit" className="btn btn-primary btn-lg search-submit" disabled={loading}>
-                {loading ? <Loader2 size={16} className="spin" /> : <ArrowRight size={16} />}
-                {loading ? t("hero.loading") : t("hero.cta")}
-              </button>
-            </div>
-            <div id="kbo-hint" className="search-hint">
-              {t("hero.inputLabel")} · bv. 0403.170.701 of BE 0403.170.701
-            </div>
-          </form>
-
-          {error && !preview && (
-            <div className="inline-error" role="alert">
-              {error}
-            </div>
-          )}
-          {configError && (
-            <div className="inline-error" role="alert">
-              {lang === "nl"
-                ? "De server is even niet bereikbaar. Probeer het zo opnieuw."
-                : "The server is temporarily unreachable. Please try again shortly."}
-            </div>
-          )}
-
-          {config && config.sample_companies.length > 0 && (
-            <div className="sample-row">
-              <span className="sample-label">{t("hero.samples")}</span>
-              {config.sample_companies.slice(0, 4).map((s) => (
-                <button
-                  key={s.enterprise_number}
-                  type="button"
-                  className="sample-chip"
-                  onClick={() => {
-                    setNumber(s.formatted_number);
-                    runPreview(s.enterprise_number);
-                  }}
-                >
-                  <strong>{s.name}</strong>
-                  <span>{s.formatted_number}</span>
-                </button>
-              ))}
-              <span className="sample-note">{t("hero.samplesNote")}</span>
-            </div>
-          )}
         </div>
 
         <div className="site-container">
@@ -267,12 +241,41 @@ export default function PublicSite({ lang, setLang }: Props) {
         </div>
       )}
 
-      {/* ----------------------------------------------------------- how it works */}
-      <section className="section" id="hoe">
+      {/* -------------------------------------------------------------- overview */}
+      <section className="section">
         <div className="site-container">
           <div className="section-head">
-            <div className="overline"><span className="rule" /> {t("how.eyebrow")}</div>
-            <h2 className="serif section-title">{t("how.title")}</h2>
+            <div className="overline"><span className="rule" /> {t("home.overview.eyebrow")}</div>
+            <h2 className="serif section-title">{t("home.overview.title")}</h2>
+            <p className="section-sub">{t("home.overview.lead")}</p>
+          </div>
+          <div className="overview-grid">
+            {overviewCards.map((c) => (
+              <a key={c.href} className="overview-card" href={c.href} onClick={spaClick(c.href)}>
+                <div className="overview-card-top">
+                  <span className="overview-card-icon">{c.icon}</span>
+                  <span className="overview-card-num">{c.n}</span>
+                </div>
+                <h3>{c.title}</h3>
+                <p>{c.text}</p>
+                <span className="overview-card-link">{c.cta} <ArrowRight size={14} /></span>
+              </a>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ----------------------------------------------------------- how it works */}
+      <section className="section section-tinted">
+        <div className="site-container">
+          <div className="section-head section-head-row">
+            <div>
+              <div className="overline"><span className="rule" /> {t("how.eyebrow")}</div>
+              <h2 className="serif section-title">{t("how.title")}</h2>
+            </div>
+            <a className="text-link" href="/werkwijze" onClick={spaClick("/werkwijze")}>
+              {t("home.how.link")} <ArrowRight size={14} />
+            </a>
           </div>
           <div className="steps-grid">
             {[
@@ -291,66 +294,29 @@ export default function PublicSite({ lang, setLang }: Props) {
       </section>
 
       {/* -------------------------------------------------------------- access */}
-      <section className="section section-tinted" id="prijzen">
+      <section className="section">
         <div className="site-container">
-          <div className="section-head">
-            <div className="overline"><span className="rule" /> {t("pricing.eyebrow")}</div>
-            <h2 className="serif section-title">{t("pricing.title")}</h2>
-            <p className="section-sub">{t("pricing.subtitle")}</p>
+          <div className="section-head section-head-row">
+            <div>
+              <div className="overline"><span className="rule" /> {t("pricing.eyebrow")}</div>
+              <h2 className="serif section-title">{t("pricing.title")}</h2>
+              <p className="section-sub">{t("pricing.subtitle")}</p>
+            </div>
+            <a className="text-link" href="/toegang" onClick={spaClick("/toegang")}>
+              {t("home.access.link")} <ArrowRight size={14} />
+            </a>
           </div>
 
-          <div className="access-grid">
-            <article className="access-card">
-              <div className="access-card-top">
-                <span className="access-icon"><FileText size={18} /></span>
-                <span className="access-tag">{t("pricing.card1.tag")}</span>
-              </div>
-              <h3 className="serif">{t("pricing.card1.name")}</h3>
-              <p className="access-desc">{t("pricing.card1.desc")}</p>
-              <ul className="access-list">
-                {[1, 2, 3, 4, 5, 6].map((i) => (
-                  <li key={i}><Check size={15} /> {t(`pricing.card1.f${i}`)}</li>
-                ))}
-              </ul>
-              <button
-                type="button"
-                className="btn btn-ghost btn-block btn-lg"
-                onClick={() => openReportModal()}
-              >
-                {t("pricing.card1.cta")} <ArrowRight size={15} />
-              </button>
-            </article>
-
-            <article className="access-card access-card-dark">
-              <div className="access-card-top">
-                <span className="access-icon"><Sparkles size={18} /></span>
-                <span className="access-tag">{t("pricing.card2.tag")}</span>
-              </div>
-              <h3 className="serif">{t("pricing.card2.name")}</h3>
-              <p className="access-desc">{t("pricing.card2.desc")}</p>
-              <ul className="access-list">
-                {[1, 2, 3, 4, 5, 6].map((i) => (
-                  <li key={i}><Check size={15} /> {t(`pricing.card2.f${i}`)}</li>
-                ))}
-              </ul>
-              <button
-                type="button"
-                className="btn btn-brass btn-block btn-lg"
-                onClick={() => setRadarOpen(true)}
-              >
-                {t("pricing.card2.cta")} <ArrowRight size={15} />
-              </button>
-            </article>
-          </div>
+          <AccessCards t={t} onOpenReport={() => openReportModal()} onOpenRadar={() => setRadarOpen(true)} />
 
           <div className="access-foot">
             <p>{t("pricing.customNote")}</p>
             <a
               className="access-foot-link"
-              href="#maatwerk"
+              href="/toegang#maatwerk"
               onClick={(e) => {
                 e.preventDefault();
-                document.getElementById("maatwerk")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                navigate("/toegang#maatwerk");
               }}
             >
               {t("pricing.customCta")} <ArrowRight size={15} />
@@ -359,129 +325,54 @@ export default function PublicSite({ lang, setLang }: Props) {
         </div>
       </section>
 
-
-      {/* -------------------------------------------------------------- why free */}
-      <section className="section why" id="gratis">
-        <div className="site-container why-grid">
-          <div className="why-intro">
+      {/* -------------------------------------------------------------- why strip */}
+      <section className="section home-maker">
+        <div className="site-container home-maker-grid">
+          <figure className="home-maker-photo">
+            <img
+              src="/kristof-gombosuren-sm.jpg"
+              alt="Kristof Gombosuren"
+              width={320}
+              height={400}
+            />
+          </figure>
+          <div className="home-maker-copy">
             <div className="overline"><span className="rule" /> {t("why.eyebrow")}</div>
-            <h2 className="why-title">{t("why.title")}</h2>
-            <p className="why-lead">{t("why.lead")}</p>
-            <div className="why-maker">
-              <span className="why-maker-avatar" aria-hidden="true">KG</span>
-              <div>
-                <span className="why-maker-name">Kristof Gombosuren</span>
-                <span className="why-maker-role">{t("why.makerRole")}</span>
-              </div>
+            <h2>{t("home.why.cardTitle")}</h2>
+            <p>{t("home.why.cardText")}</p>
+            <p className="home-maker-stack">{t("home.why.stack")}</p>
+            <div className="home-maker-actions">
               <a
-                className="why-maker-link"
+                className="home-maker-linkedin"
                 href="https://www.linkedin.com/in/kristofgb/"
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                LinkedIn <ArrowUpRight size={15} />
+                Kristof Gombosuren · LinkedIn <ArrowUpRight size={15} />
+              </a>
+              <a className="text-link" href="/waarom-gratis" onClick={spaClick("/waarom-gratis")}>
+                {t("home.why.link")} <ArrowRight size={14} />
               </a>
             </div>
-            <p className="why-free"><Check size={15} /> {t("why.free")}</p>
-          </div>
-
-          <div className="why-pillars">
-            {[
-              { icon: <Workflow size={19} />, k: "agent" },
-              { icon: <Database size={19} />, k: "rag" },
-              { icon: <Braces size={19} />, k: "structured" },
-              { icon: <Layers size={19} />, k: "stack" },
-            ].map((p) => (
-              <article className="why-pillar" key={p.k}>
-                <span className="why-pillar-icon">{p.icon}</span>
-                <span className="why-pillar-tag">{t(`why.${p.k}.tag`)}</span>
-                <h3>{t(`why.${p.k}.title`)}</h3>
-                <p>{t(`why.${p.k}.text`)}</p>
-              </article>
-            ))}
           </div>
         </div>
       </section>
 
-      {/* -------------------------------------------------------------- custom */}
-      <section className="section" id="maatwerk">
-        <div className="site-container custom-grid">
-          <div className="custom-copy">
-            <div className="overline"><span className="rule" /> {t("custom.eyebrow")}</div>
-            <h2 className="serif section-title">{t("custom.title")}</h2>
-            <p className="section-sub">{t("custom.desc")}</p>
-            <ul className="custom-points">
-              {[1, 2, 3, 4].map((i) => (
-                <li key={i}><Check size={15} /> {t(`pricing.card3.f${i}`)}</li>
-              ))}
-            </ul>
-            <p className="custom-note">{t("custom.note")}</p>
+      {/* -------------------------------------------------------------- final cta */}
+      <section className="section site-cta">
+        <div className="site-container site-cta-inner">
+          <div>
+            <div className="overline"><span className="rule" /> {t("home.cta.eyebrow")}</div>
+            <h2 className="serif section-title">{t("home.cta.title")}</h2>
+            <p className="section-sub">{t("home.cta.text")}</p>
           </div>
-
-          <div className="custom-form-card">
-            {inqSuccess ? (
-              <div className="form-success" role="status">
-                <CheckCircle2 size={28} />
-                <h3 className="serif">{lang === "nl" ? "Aanvraag ontvangen" : "Request received"}</h3>
-                <p>{inqSuccess}</p>
-              </div>
-            ) : (
-              <form onSubmit={submitInquiry} noValidate>
-                <div className="form-row">
-                  <label className="field">
-                    <span>{t("custom.name")}</span>
-                    <input
-                      type="text"
-                      autoComplete="name"
-                      placeholder={t("custom.namePh")}
-                      value={inquiry.name}
-                      onChange={(e) => setInquiry({ ...inquiry, name: e.target.value })}
-                      maxLength={120}
-                      required
-                    />
-                  </label>
-                  <label className="field">
-                    <span>{t("custom.firm")}</span>
-                    <input
-                      type="text"
-                      autoComplete="organization"
-                      placeholder={t("custom.firmPh")}
-                      value={inquiry.firm}
-                      onChange={(e) => setInquiry({ ...inquiry, firm: e.target.value })}
-                      maxLength={160}
-                    />
-                  </label>
-                </div>
-                <label className="field">
-                  <span>{t("custom.email")}</span>
-                  <input
-                    type="email"
-                    autoComplete="email"
-                    placeholder={t("custom.emailPh")}
-                    value={inquiry.email}
-                    onChange={(e) => setInquiry({ ...inquiry, email: e.target.value })}
-                    maxLength={254}
-                    required
-                  />
-                </label>
-                <label className="field">
-                  <span>{t("custom.criteria")}</span>
-                  <textarea
-                    rows={5}
-                    placeholder={t("custom.criteriaPh")}
-                    value={inquiry.criteria}
-                    onChange={(e) => setInquiry({ ...inquiry, criteria: e.target.value })}
-                    maxLength={2000}
-                    required
-                  />
-                </label>
-                {inqError && <div className="form-error" role="alert">{inqError}</div>}
-                <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={inqBusy}>
-                  {inqBusy ? <Loader2 size={16} className="spin" /> : null}
-                  {inqBusy ? t("custom.sending") : t("custom.cta")}
-                </button>
-              </form>
-            )}
+          <div className="site-cta-actions">
+            <button type="button" className="btn btn-primary btn-lg" onClick={() => openReportModal()}>
+              <FileText size={15} /> {t("home.cta.report")}
+            </button>
+            <a className="btn btn-ghost btn-lg" href="/radar" onClick={spaClick("/radar")}>
+              {t("home.cta.radar")} <ArrowRight size={15} />
+            </a>
           </div>
         </div>
       </section>

@@ -41,7 +41,7 @@ export default function LoginScreen({ onSuccess }: Props) {
         <section className="login-intro">
           <div className="login-brand">
             <BrandMark size={28} inverted />
-            <span>Praes · Private workspace</span>
+            <span>Praes · Deal workspace</span>
           </div>
           <h1 className="login-statement">One system for every layer of the deal.</h1>
           <div className="login-note">Sourcing · Screening · Due diligence · IC · Portfolio</div>
@@ -49,10 +49,10 @@ export default function LoginScreen({ onSuccess }: Props) {
 
         <section className="login-panel">
           <div className="login-panel-inner">
-            <div className="login-eyebrow">Private access</div>
+            <div className="login-eyebrow">Access code</div>
             <h2>Enter workspace</h2>
             <p className="login-copy">
-              This workspace holds confidential deal data. Enter your access code to continue.
+              This workspace is protected by an access code. Enter it to continue.
             </p>
 
             <form className="login-form" onSubmit={submit}>
@@ -81,7 +81,7 @@ export default function LoginScreen({ onSuccess }: Props) {
             </form>
 
             <div className="login-foot">
-              <span>Access is reserved for the Praes team.</span>
+              <span>Made by Kristof Gombosuren.</span>
               <a className="login-back" href="/">← Back to Praes</a>
             </div>
           </div>

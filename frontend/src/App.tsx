@@ -7,9 +7,24 @@ import OpsAuditTab from "./components/OpsAuditTab";
 import LoginScreen from "./components/LoginScreen";
 import BrandMark from "./Brand";
 import { api } from "./api";
+import { navigate, spaClick } from "./publicApi";
 import type { Deal } from "./types";
 
 type TabId = "dashboard" | "chat" | "approvals" | "ops";
+
+const TAB_PATHS: Record<TabId, string> = {
+  dashboard: "/workspace",
+  chat: "/workspace/chat",
+  approvals: "/workspace/approvals",
+  ops: "/workspace/ops",
+};
+
+function tabFromPath(path: string): TabId {
+  if (path.startsWith("/workspace/chat")) return "chat";
+  if (path.startsWith("/workspace/approvals")) return "approvals";
+  if (path.startsWith("/workspace/ops")) return "ops";
+  return "dashboard";
+}
 
 const TABS: { id: TabId; label: string; icon: ElementType }[] = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -18,10 +33,10 @@ const TABS: { id: TabId; label: string; icon: ElementType }[] = [
   { id: "ops", label: "Ops & Audit", icon: ShieldCheck },
 ];
 
-export default function App() {
+export default function App({ path = "/workspace" }: { path?: string }) {
   // Start locked-off until /api/auth/status answers, so no API call fires before login.
   const [auth, setAuth] = useState({ loading: true, required: false, authed: false });
-  const [tab, setTab] = useState<TabId>("dashboard");
+  const tab = tabFromPath(path);
   const [mockMode, setMockMode] = useState<boolean>(true);
   const [pendingCount, setPendingCount] = useState<number>(0);
   const [drawerDeal, setDrawerDeal] = useState<Deal | null>(null);
@@ -152,7 +167,7 @@ export default function App() {
           {pendingCount > 0 && (
             <button
               className="pending-pill"
-              onClick={() => setTab("approvals")}
+              onClick={() => navigate(TAB_PATHS.approvals)}
               title="Open approval inbox"
             >
               <span className="dot"></span>
@@ -168,22 +183,25 @@ export default function App() {
       </header>
 
       <div className="app-main">
-        <nav className="tabs" role="tablist" aria-label="Main navigation">
+        <nav className="tabs" aria-label="Workspace navigation">
           {TABS.map((t) => {
             const Icon = t.icon;
             const active = tab === t.id;
             return (
-              <button
+              <a
                 key={t.id}
-                role="tab"
-                aria-selected={active}
+                href={TAB_PATHS[t.id]}
+                aria-current={active ? "page" : undefined}
                 className={`tab ${active ? "active" : ""}`}
-                onClick={() => setTab(t.id)}
+                onClick={spaClick(TAB_PATHS[t.id])}
               >
                 <Icon size={14} /> {t.label}
-              </button>
+              </a>
             );
           })}
+          <a className="tab tab-home" href="/" onClick={spaClick("/")}>
+            ← Praes
+          </a>
         </nav>
 
         <main className="app-body">

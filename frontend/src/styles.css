@@ -1485,3 +1485,8 @@ tr.alert-row td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
   .drawer-title { font-size: 19px; }
   .approval-card { padding: 18px 16px; }
 }
+
+/* Workspace navigation is route-based; keep anchors visually identical to tabs. */
+.tabs a.tab { text-decoration: none; }
+.tabs .tab-home { margin-left: auto; color: var(--muted); }
+.tabs .tab-home:hover { color: var(--ink); }

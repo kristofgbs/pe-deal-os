@@ -858,9 +858,17 @@ def test_cors_is_restricted_to_loopback_origins():
 
 def test_access_code_login_gate(monkeypatch):
     monkeypatch.setenv("APP_PASSWORD", "BRASS-26")
+    monkeypatch.delenv("PRAES_ENABLE_AUTH", raising=False)
     c = TestClient(main.app)
 
-    # Without a session only health and the auth endpoints are reachable.
+    # The workspace is open by default; APP_PASSWORD alone no longer gates it.
+    assert c.get("/api/deals").status_code == 200
+    assert c.get("/health").json()["auth_required"] is False
+
+    monkeypatch.setenv("PRAES_ENABLE_AUTH", "1")
+    c = TestClient(main.app)
+
+    # With auth explicitly enabled, only health and the auth endpoints are reachable.
     assert c.get("/api/deals").status_code == 401
     assert c.get("/api/dashboard").status_code == 401
     assert c.get("/health").status_code == 200

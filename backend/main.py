@@ -79,7 +79,10 @@ app = FastAPI(
 # auth (optional single-user access code) + CORS
 # --------------------------------------------------------------------------- #
 def _app_password() -> str:
-    """Access code from the environment. Empty = no login (localhost demo only)."""
+    """Optional access code. The workspace is open by default; a gate only
+    applies when both APP_PASSWORD and PRAES_ENABLE_AUTH=1 are set."""
+    if os.environ.get("PRAES_ENABLE_AUTH", "").strip().lower() not in ("1", "true", "yes", "on"):
+        return ""
     return os.environ.get("APP_PASSWORD", "")
 
 
@@ -95,9 +98,9 @@ def _is_authenticated(request: Request) -> bool:
     return hmac.compare_digest(cookie, _session_token(password))
 
 
-# When APP_PASSWORD is set, every internal API route (except /api/public/*, the
-# auth endpoints and /health) and the docs require the signed session cookie.
-# The public Praes radar API is always reachable without a workspace login.
+# When auth is explicitly enabled (PRAES_ENABLE_AUTH=1 + APP_PASSWORD), every
+# internal API route (except /api/public/*, the auth endpoints and /health) and
+# the docs require the signed session cookie. By default the workspace is open.
 @app.middleware("http")
 async def require_login(request: Request, call_next):
     if _app_password():
