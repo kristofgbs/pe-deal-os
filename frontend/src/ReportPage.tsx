@@ -748,6 +748,13 @@ export default function ReportPage({ token, lang, setLang }: Props) {
         <div className="rep-footer-inner">
           <a href="/" onClick={spaClick("/")}><ArrowLeft size={13} /> {c.back}</a>
           <div className="rep-footer-links">
+            <a
+              href="https://www.linkedin.com/in/kristofgb/"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t("footer.builtBy")} Kristof Gombosuren
+            </a>
             <a href="/legal/privacy" onClick={spaClick("/legal/privacy")}>{t("footer.privacy")}</a>
             <a href="/legal/terms" onClick={spaClick("/legal/terms")}>{t("footer.terms")}</a>
             <a href="/workspace" onClick={spaClick("/workspace")}>{t("footer.workspace")}</a>

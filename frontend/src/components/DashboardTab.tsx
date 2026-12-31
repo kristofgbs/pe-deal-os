@@ -583,27 +583,27 @@ export default function DashboardTab({
             <div>
               <div className="section-title">Praes Radar</div>
               <div className="section-sub">
-                Public storefront · paid dossiers, radar subscriptions and custom leads
+                Public storefront · free dossiers, weekly screening and custom leads
               </div>
             </div>
           </div>
           <div className="kpi-grid">
             <KpiCard
-              label="Report revenue"
-              value={`€${business.report_revenue_eur.toLocaleString("en-BE", { maximumFractionDigits: 2 })}`}
-              trend={`${business.paid_reports} paid · ${business.ready_reports} ready`}
+              label="Dossiers generated"
+              value={business.report_orders}
+              trend={`${business.ready_reports} ready to view`}
               icon={<FileText size={20} color="#9a7836" />}
             />
             <KpiCard
-              label="Reports ordered"
-              value={business.report_orders}
-              trend={`${business.paid_reports} paid`}
+              label="Dossiers ready"
+              value={business.ready_reports}
+              trend="PDF and Excel available"
               icon={<BarChart3 size={20} color="#0b1b2a" />}
             />
             <KpiCard
-              label="Radar MRR"
-              value={`€${business.monthly_recurring_eur.toLocaleString("en-BE", { maximumFractionDigits: 2 })}`}
-              trend={`${business.active_radar_subscriptions} active of ${business.radar_subscriptions}`}
+              label="Active screenings"
+              value={business.active_radar_subscriptions}
+              trend={`${business.radar_subscriptions} total`}
               icon={<Activity size={20} color="#2d5a79" />}
             />
             <KpiCard

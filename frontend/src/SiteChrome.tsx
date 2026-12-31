@@ -145,6 +145,16 @@ export function SiteFooter({ t, config }: FooterProps) {
         </div>
         <div className="footer-bottom">
           <span>© {year} {operator}. {t("footer.rights")}</span>
+          <span className="footer-credit">
+            {t("footer.builtBy")}{" "}
+            <a
+              href="https://www.linkedin.com/in/kristofgb/"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Kristof Gombosuren
+            </a>
+          </span>
           <span className="footer-lang">Praes · KBO/BCE · NBB</span>
         </div>
       </div>

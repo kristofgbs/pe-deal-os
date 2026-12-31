@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /workspace
+Sitemap: https://praes.vercel.app/sitemap.xml

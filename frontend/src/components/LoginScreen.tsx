@@ -49,10 +49,10 @@ export default function LoginScreen({ onSuccess }: Props) {
 
         <section className="login-panel">
           <div className="login-panel-inner">
-            <div className="login-eyebrow">Access control</div>
+            <div className="login-eyebrow">Private access</div>
             <h2>Enter workspace</h2>
             <p className="login-copy">
-              This portal holds live deal data. Enter the access code printed in your terminal to continue.
+              This workspace holds confidential deal data. Enter your access code to continue.
             </p>
 
             <form className="login-form" onSubmit={submit}>
@@ -81,7 +81,8 @@ export default function LoginScreen({ onSuccess }: Props) {
             </form>
 
             <div className="login-foot">
-              The access code is printed in your terminal when the server starts.
+              <span>Access is reserved for the Praes team.</span>
+              <a className="login-back" href="/">← Back to Praes</a>
             </div>
           </div>
         </section>

@@ -6,6 +6,7 @@ import ReportPage from "./ReportPage";
 import RadarPage from "./RadarPage";
 import LegalPage from "./LegalPage";
 import type { Lang } from "./publicTypes";
+import "./fonts.css";
 import "./styles.css";
 import "./public.css";
 
@@ -32,11 +33,14 @@ function titleFor(path: string, lang: Lang): string {
 }
 
 function Root() {
-  const [path, setPath] = useState<string>(() => window.location.pathname);
+  const [loc, setLoc] = useState<string>(
+    () => window.location.pathname + window.location.search,
+  );
+  const path = loc.split("?")[0];
   const [lang, setLangState] = useState<Lang>(initialLang);
 
   useEffect(() => {
-    const sync = () => setPath(window.location.pathname);
+    const sync = () => setLoc(window.location.pathname + window.location.search);
     window.addEventListener("popstate", sync);
     window.addEventListener("radar:navigate", sync);
     return () => {
@@ -71,7 +75,7 @@ function Root() {
     return <LegalPage kind={kind} lang={lang} setLang={setLang} />;
   }
   if (path === "/radar" || path === "/radar/") {
-    return <RadarPage lang={lang} setLang={setLang} />;
+    return <RadarPage key={loc} lang={lang} setLang={setLang} />;
   }
   return <PublicSite lang={lang} setLang={setLang} />;
 }

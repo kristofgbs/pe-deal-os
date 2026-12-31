@@ -162,9 +162,6 @@ export default function PublicSite({ lang, setLang }: Props) {
     }
   };
 
-  const freeLabel = lang === "nl" ? "Gratis" : "Free";
-  const freeNote = lang === "nl" ? "geen betaling nodig" : "no payment needed";
-
   return (
     <PageShell lang={lang} setLang={setLang} t={t} config={config}>
       {/* ---------------------------------------------------------------- hero */}
@@ -288,28 +285,24 @@ export default function PublicSite({ lang, setLang }: Props) {
         </div>
       </section>
 
-      {/* -------------------------------------------------------------- pricing */}
+      {/* -------------------------------------------------------------- access */}
       <section className="section section-tinted" id="prijzen">
         <div className="site-container">
-          <div className="section-head section-head-center">
+          <div className="section-head">
             <div className="overline"><span className="rule" /> {t("pricing.eyebrow")}</div>
             <h2 className="serif section-title">{t("pricing.title")}</h2>
             <p className="section-sub">{t("pricing.subtitle")}</p>
           </div>
 
-          <div className="pricing-grid">
-            {/* card 1 */}
-            <article className="price-card">
-              <div className="price-head">
-                <span className="price-icon"><FileText size={18} /></span>
-                <h3 className="serif">{t("pricing.card1.name")}</h3>
-                <p className="price-desc">{t("pricing.card1.desc")}</p>
+          <div className="access-grid">
+            <article className="access-card">
+              <div className="access-card-top">
+                <span className="access-icon"><FileText size={18} /></span>
+                <span className="access-tag">{t("pricing.card1.tag")}</span>
               </div>
-              <div className="price-amount">
-                <span className="price-value serif">{freeLabel}</span>
-                <span className="price-period">{t("pricing.oneOff")} · {freeNote}</span>
-              </div>
-              <ul className="price-features">
+              <h3 className="serif">{t("pricing.card1.name")}</h3>
+              <p className="access-desc">{t("pricing.card1.desc")}</p>
+              <ul className="access-list">
                 {[1, 2, 3, 4, 5, 6].map((i) => (
                   <li key={i}><Check size={15} /> {t(`pricing.card1.f${i}`)}</li>
                 ))}
@@ -323,19 +316,14 @@ export default function PublicSite({ lang, setLang }: Props) {
               </button>
             </article>
 
-            {/* card 2 - featured */}
-            <article className="price-card price-card-featured">
-              <span className="price-badge">{t("pricing.card2.badge")}</span>
-              <div className="price-head">
-                <span className="price-icon"><Sparkles size={18} /></span>
-                <h3 className="serif">{t("pricing.card2.name")}</h3>
-                <p className="price-desc">{t("pricing.card2.desc")}</p>
+            <article className="access-card access-card-dark">
+              <div className="access-card-top">
+                <span className="access-icon"><Sparkles size={18} /></span>
+                <span className="access-tag">{t("pricing.card2.tag")}</span>
               </div>
-              <div className="price-amount">
-                <span className="price-value serif">{freeLabel}</span>
-                <span className="price-period">{t("pricing.perMonth")} · {freeNote}</span>
-              </div>
-              <ul className="price-features">
+              <h3 className="serif">{t("pricing.card2.name")}</h3>
+              <p className="access-desc">{t("pricing.card2.desc")}</p>
+              <ul className="access-list">
                 {[1, 2, 3, 4, 5, 6].map((i) => (
                   <li key={i}><Check size={15} /> {t(`pricing.card2.f${i}`)}</li>
                 ))}
@@ -348,36 +336,21 @@ export default function PublicSite({ lang, setLang }: Props) {
                 {t("pricing.card2.cta")} <ArrowRight size={15} />
               </button>
             </article>
-
-            {/* card 3 */}
-            <article className="price-card">
-              <div className="price-head">
-                <span className="price-icon"><Landmark size={18} /></span>
-                <h3 className="serif">{t("pricing.card3.name")}</h3>
-                <p className="price-desc">{t("pricing.card3.desc")}</p>
-              </div>
-              <div className="price-amount">
-                <span className="price-value serif">{freeLabel}</span>
-                <span className="price-period">{t("pricing.perMonth")} · {freeNote}</span>
-              </div>
-              <ul className="price-features">
-                {[1, 2, 3, 4].map((i) => (
-                  <li key={i}><Check size={15} /> {t(`pricing.card3.f${i}`)}</li>
-                ))}
-              </ul>
-              <a
-                className="btn btn-ghost btn-block btn-lg"
-                href="#maatwerk"
-                onClick={(e) => {
-                  e.preventDefault();
-                  document.getElementById("maatwerk")?.scrollIntoView({ behavior: "smooth", block: "start" });
-                }}
-              >
-                {t("pricing.card3.cta")} <ArrowRight size={15} />
-              </a>
-            </article>
           </div>
 
+          <div className="access-foot">
+            <p>{t("pricing.customNote")}</p>
+            <a
+              className="access-foot-link"
+              href="#maatwerk"
+              onClick={(e) => {
+                e.preventDefault();
+                document.getElementById("maatwerk")?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }}
+            >
+              {t("pricing.customCta")} <ArrowRight size={15} />
+            </a>
+          </div>
         </div>
       </section>
 
