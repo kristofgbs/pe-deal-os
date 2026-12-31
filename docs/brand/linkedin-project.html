@@ -6,68 +6,46 @@
 <style>
   @font-face { font-family: 'Inter'; font-style: normal; font-weight: 400 700; src: url('../../frontend/public/fonts/inter-normal-400-700.woff2') format('woff2'); }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { width: 1200px; height: 600px; overflow: hidden; background: #f2f0ea; }
+  html, body { width: 1200px; height: 600px; overflow: hidden; }
   .canvas {
     position: relative; width: 1200px; height: 600px; overflow: hidden;
-    background: #f2f0ea; color: #0c0e10;
+    background:
+      radial-gradient(720px 520px at 92% -10%, rgba(138, 28, 36, 0.10), transparent 70%),
+      radial-gradient(600px 420px at 8% 108%, rgba(138, 28, 36, 0.06), transparent 70%),
+      #f1eee7;
+    color: #0c0e10;
     font-family: 'Inter', Helvetica, Arial, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
-  .grid {
-    position: absolute; inset: 0;
-    background-image:
-      linear-gradient(to right, rgba(12, 14, 16, 0.045) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(12, 14, 16, 0.035) 1px, transparent 1px);
-    background-size: 100px 100px;
+  .inner { position: absolute; inset: 0; padding: 52px 72px 46px; display: flex; flex-direction: column; justify-content: space-between; }
+  .top { display: flex; align-items: flex-start; justify-content: space-between; }
+  .mark { width: 52px; height: 52px; }
+  .accent { width: 14px; height: 14px; background: #8a1c24; margin-top: 4px; }
+  .wordmark {
+    font-size: 232px; font-weight: 600; line-height: 0.82; letter-spacing: -0.065em;
+    color: #0c0e10; margin-left: -12px;
   }
-  .frame { position: absolute; inset: 26px; border: 1px solid rgba(12, 14, 16, 0.16); }
-  .inner {
-    position: absolute; inset: 0; padding: 58px 68px 58px;
-    display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 52px; align-items: stretch;
-  }
-  .left { display: flex; flex-direction: column; justify-content: space-between; min-width: 0; }
-  .lockup { display: flex; align-items: center; gap: 16px; }
-  .mark { width: 58px; height: 58px; flex-shrink: 0; }
-  .wordmark { font-size: 54px; font-weight: 600; letter-spacing: -0.045em; line-height: 1; color: #0c0e10; }
-  h1 {
-    font-size: 100px; font-weight: 600; line-height: 0.96; letter-spacing: -0.055em;
-    color: #0c0e10; white-space: nowrap;
-  }
-  .sub {
-    display: flex; align-items: center; gap: 16px; margin-top: 22px;
-    font-size: 46px; font-weight: 500; letter-spacing: -0.03em; color: #8a1c24;
-  }
-  .sub::before { content: ''; width: 38px; height: 3px; background: #8a1c24; flex-shrink: 0; }
-  .right { position: relative; display: flex; align-items: center; justify-content: center; }
-  .right::before { content: ''; position: absolute; left: -26px; top: 12px; bottom: 12px; width: 1px; background: rgba(12, 14, 16, 0.14); }
-  .big-mark { width: 210px; height: 210px; display: block; }
+  .bottom { display: flex; align-items: baseline; justify-content: space-between; gap: 24px; border-top: 1px solid rgba(12, 14, 16, 0.16); padding-top: 20px; }
+  .tagline { display: flex; align-items: center; gap: 16px; font-size: 40px; font-weight: 500; letter-spacing: -0.025em; color: #0c0e10; }
+  .tagline::before { content: ''; width: 34px; height: 3px; background: #8a1c24; flex-shrink: 0; }
+  .free { font-size: 40px; font-weight: 500; letter-spacing: -0.025em; color: #8a1c24; }
 </style>
 </head>
 <body>
 <div class="canvas">
-  <div class="grid"></div>
-  <div class="frame"></div>
   <div class="inner">
-    <div class="left">
-      <div class="lockup">
-        <svg class="mark" viewBox="0 0 64 64" aria-hidden="true">
-          <rect width="64" height="64" fill="#0b0d0f"/>
-          <path fill-rule="evenodd" clip-rule="evenodd" d="M12 12H38V38H21V53H12V12ZM21 21H29V29H21V21Z" fill="#f4efe4"/>
-          <rect x="43" y="12" width="9" height="9" fill="#b33a46"/>
-        </svg>
-        <div class="wordmark">Praes</div>
-      </div>
-      <div>
-        <h1>M&amp;A Screening</h1>
-        <div class="sub">Gratis</div>
-      </div>
-    </div>
-    <div class="right">
-      <svg class="big-mark" viewBox="0 0 64 64" aria-hidden="true">
+    <div class="top">
+      <svg class="mark" viewBox="0 0 64 64" aria-hidden="true">
         <rect width="64" height="64" fill="#0b0d0f"/>
         <path fill-rule="evenodd" clip-rule="evenodd" d="M12 12H38V38H21V53H12V12ZM21 21H29V29H21V21Z" fill="#f4efe4"/>
         <rect x="43" y="12" width="9" height="9" fill="#b33a46"/>
       </svg>
+      <div class="accent"></div>
+    </div>
+    <div class="wordmark">Praes</div>
+    <div class="bottom">
+      <div class="tagline">M&amp;A Screening</div>
+      <div class="free">Gratis</div>
     </div>
   </div>
 </div>
