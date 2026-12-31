@@ -13,7 +13,6 @@ import { publicApi, spaClick } from "./publicApi";
 import { makeT } from "./i18n";
 import type { Lang, PublicConfig } from "./publicTypes";
 import { PageShell } from "./SiteChrome";
-import DossierSample from "./components/DossierSample";
 import ReportCheckoutModal from "./ReportCheckoutModal";
 
 interface Props {
@@ -101,9 +100,21 @@ export default function HowItWorksPage({ lang, setLang }: Props) {
             </div>
             <p className="how-note">{t("howPage.note")}</p>
           </div>
-          <div className="dossier-visual">
-            <DossierSample t={t} />
-          </div>
+          <aside className="dossier-outline" aria-label={t("howPage.outline.label")}>
+            <div className="dossier-outline-top">
+              <span className="dossier-outline-label">{t("howPage.outline.label")}</span>
+              <span className="dossier-outline-free">{t("howPage.outline.free")}</span>
+            </div>
+            <ol className="dossier-outline-list">
+              {[1, 2, 3, 4, 5, 6].map((i) => (
+                <li key={i}>
+                  <span>0{i}</span>
+                  <strong>{t(`howPage.outline.r${i}`)}</strong>
+                </li>
+              ))}
+            </ol>
+            <p className="dossier-outline-note">{t("howPage.outline.note")}</p>
+          </aside>
         </div>
       </section>
 

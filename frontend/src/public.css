@@ -1438,3 +1438,31 @@
   .tech-card { padding: 24px 20px 26px; }
   .mobile-nav { padding: 8px 18px 20px; }
 }
+
+/* Clean hero without the illustrative card */
+.home-hero-grid { display: block; }
+.home-hero-copy { max-width: 900px; }
+.home-hero-copy .hero-title { max-width: 880px; font-size: clamp(38px, 5vw, 66px); margin: 20px 0 20px; }
+.home-hero-copy .hero-lead { max-width: 620px; font-size: 16.5px; line-height: 1.68; }
+.home-hero-copy .search-form { max-width: 720px; }
+.hero .trust-strip { margin-top: 48px; }
+
+/* Dossier outline card on the method page */
+.dossier-outline {
+  background: var(--card); border: 1px solid var(--line-strong); border-top: 3px solid var(--accent);
+  padding: 26px 26px 22px;
+}
+.dossier-outline-top { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding-bottom: 18px; border-bottom: 1px solid var(--ink); }
+.dossier-outline-label { font-size: 10px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }
+.dossier-outline-free { padding: 4px 8px; border: 1px solid var(--line-strong); font-size: 9px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink); line-height: 1.4; }
+.dossier-outline-list { list-style: none; margin: 0; padding: 0; }
+.dossier-outline-list li { display: flex; align-items: baseline; gap: 14px; padding: 13px 0; border-bottom: 1px solid var(--line); }
+.dossier-outline-list li > span { font-family: var(--mono); font-size: 10px; font-weight: 500; letter-spacing: 0.08em; color: var(--accent); flex-shrink: 0; width: 20px; }
+.dossier-outline-list strong { font-size: 13.5px; font-weight: 600; line-height: 1.4; letter-spacing: -0.01em; color: var(--ink); }
+.dossier-outline-note { margin-top: 16px; font-size: 12px; line-height: 1.55; color: var(--muted); }
+
+@media (max-width: 700px) {
+  .home-hero-copy .hero-title { font-size: clamp(32px, 9vw, 44px); }
+  .home-hero-copy .hero-lead { font-size: 15px; }
+  .dossier-outline { padding: 22px 18px 18px; }
+}

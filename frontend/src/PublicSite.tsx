@@ -21,7 +21,6 @@ import PreviewPanel from "./PreviewPanel";
 import ReportCheckoutModal from "./ReportCheckoutModal";
 import { RadarForm } from "./RadarForm";
 import AccessCards from "./components/AccessCards";
-import DossierSample from "./components/DossierSample";
 
 interface Props {
   lang: Lang;
@@ -207,9 +206,6 @@ export default function PublicSite({ lang, setLang }: Props) {
               )}
             </div>
 
-            <div className="home-hero-aside">
-              <DossierSample t={t} />
-            </div>
           </div>
         </div>
 

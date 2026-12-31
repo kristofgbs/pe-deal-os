@@ -152,13 +152,13 @@ export default function App({ path = "/workspace" }: { path?: string }) {
   return (
     <div className="app">
       <header className="app-header">
-        <div className="brand">
+        <a className="brand" href="/" onClick={spaClick("/")} title="Back to Praes">
           <BrandMark className="brand-mark" size={36} inverted />
           <div>
             <div className="brand-text">Praes</div>
             <div className="brand-sub">Deal workspace</div>
           </div>
-        </div>
+        </a>
         <div className="header-right">
           <div className={`mock-badge ${mockMode ? "" : "live"}`}>
             <span className="dot"></span>

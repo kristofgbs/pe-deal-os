@@ -1490,3 +1490,6 @@ tr.alert-row td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
 .tabs a.tab { text-decoration: none; }
 .tabs .tab-home { margin-left: auto; color: var(--muted); }
 .tabs .tab-home:hover { color: var(--ink); }
+
+/* Workspace header brand link */
+.app-header a.brand { text-decoration: none; color: inherit; cursor: pointer; }

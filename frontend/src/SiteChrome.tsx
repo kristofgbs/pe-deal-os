@@ -43,8 +43,18 @@ export function LangToggle({ lang, setLang, t }: LangProps) {
 }
 
 export function Brand({ t, onClick, inverted = false }: { t: TFunc; onClick?: () => void; inverted?: boolean }) {
+  const goHome = (e: ReactMouseEvent) => {
+    e.preventDefault();
+    if (onClick) onClick();
+    if (window.location.pathname === "/" && !window.location.search) {
+      if (window.location.hash) window.history.replaceState({}, "", "/");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } else {
+      navigate("/");
+    }
+  };
   return (
-    <a className="site-brand" href="/" onClick={(e) => { e.preventDefault(); if (onClick) onClick(); else navigate("/"); }}>
+    <a className="site-brand" href="/" onClick={goHome}>
       <BrandMark className="site-brand-mark" size={36} inverted={inverted} />
       <span className="site-brand-copy">
         <span className="site-brand-name serif">Praes</span>
