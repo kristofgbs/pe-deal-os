@@ -48,9 +48,10 @@ if blob_sync.enabled():
         if not request.url.path.startswith("/api/"):
             return await call_next(request)
         await asyncio.to_thread(blob_sync.pull)
-        # The pulled database may predate the bundled radar seed list; import it
-        # once so live sector scans always have candidates.
+        # The pulled database may predate new columns or the bundled radar seed
+        # list: migrate it and import the seed once before handling the request.
         try:
+            await asyncio.to_thread(db.init_db)
             await asyncio.to_thread(seed.ensure_kbo_seed)
         except Exception:
             pass
