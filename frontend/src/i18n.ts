@@ -2,6 +2,7 @@ import type { Lang } from "./publicTypes";
 
 const NL: Record<string, string> = {
   "nav.how": "Werkwijze",
+  "nav.why": "Waarom gratis",
   "nav.pricing": "Toegang",
   "nav.radar": "Sector Intelligence",
   "nav.workspace": "Portaal",
@@ -67,6 +68,25 @@ const NL: Record<string, string> = {
   "how.step2Text": "Je ziet direct de kerncijfers, de Acquisition Fit Score en het eerste vastgestelde signaal. Geen account, geen betaling.",
   "how.step3Title": "Open het dossier of start de screening",
   "how.step3Text": "Open het volledige IC-dossier voor één bedrijf, of laat ons wekelijks nieuwe kandidaten in jouw sector screenen. Alles is gratis.",
+
+  "why.eyebrow": "Waarom gratis",
+  "why.title": "Gratis, omdat ik dit wilde bouwen.",
+  "why.lead":
+    "Praes is een passieproject van Kristof Gombosuren — 100% gratis, zonder account, abonnement of creditcard. Ik bouwde het om me te verdiepen in AI engineering en AI-native software: multi-agent-orchestration, retrieval-augmented generation (RAG), structured outputs en evaluatie op echte Belgische M&A-data.",
+  "why.makerRole": "Maker van Praes · AI engineering & product",
+  "why.free": "Gratis. Geen addertjes, geen paywall.",
+  "why.agent.tag": "Agentic orchestration",
+  "why.agent.title": "Multi-agent pipeline",
+  "why.agent.text": "Gespecialiseerde agents voor sourcing, screening, red-team en IC-synthese, met expliciete tool-calling, rolafbakening en een deterministische fallback zodat elke run reproduceerbaar blijft.",
+  "why.rag.tag": "Retrieval-augmented generation",
+  "why.rag.title": "Grounded op openbare bronnen",
+  "why.rag.text": "RAG over KBO/BCE-akten en NBB-jaarrekeningen: genormaliseerde feiten met bronjaar en citaties, geen verzonnen cijfers. De datapijplijn is keyless en draait rechtstreeks op publieke registers.",
+  "why.structured.tag": "Structured outputs & evals",
+  "why.structured.title": "JSON-schema, guardrails, audit trail",
+  "why.structured.text": "Elke analyse wordt gevalideerd tegen een vast schema, gescoord door een transparant deterministisch model en gelogd in een audit trail. De LLM schrijft de duiding; cijfers en vlaggen blijven herleidbaar.",
+  "why.stack.tag": "AI-native serverless stack",
+  "why.stack.title": "FastAPI · Vercel · cron",
+  "why.stack.text": "Serverless Python (FastAPI) op Vercel, SQLite met Vercel Blob-state, geplande radar-scans via cron, PDF/XLSX-rendering en een toegangsbeveiligde deal workspace — zonder externe SaaS-afhankelijkheid.",
 
   "pricing.eyebrow": "Toegang",
   "pricing.title": "Twee manieren. Volledig gratis.",
@@ -189,10 +209,11 @@ const NL: Record<string, string> = {
   "footer.privacy": "Privacyverklaring",
   "footer.terms": "Algemene voorwaarden",
   "footer.workspace": "Portaal",
+  "footer.why": "Waarom gratis",
   "footer.contact": "Contact",
   "footer.prokit": "Pro Kit voor due diligence",
   "footer.rights": "Alle rechten voorbehouden.",
-  "footer.builtBy": "Gemaakt door",
+  "footer.builtBy": "Gratis passieproject door",
   "footer.mock": "Demo-omgeving — gesimuleerde data",
 
   "portal.title": "Portaal",
@@ -206,6 +227,7 @@ const NL: Record<string, string> = {
 
 const EN: Record<string, string> = {
   "nav.how": "How it works",
+  "nav.why": "Why free",
   "nav.pricing": "Access",
   "nav.radar": "Sector Intelligence",
   "nav.workspace": "Workspace",
@@ -271,6 +293,25 @@ const EN: Record<string, string> = {
   "how.step2Text": "You immediately see headline figures, the Acquisition Fit Score and the first detected signal. No account, no payment.",
   "how.step3Title": "Open the dossier or start screening",
   "how.step3Text": "Open the full IC dossier for one company, or let us screen new candidates in your sector every week. Everything is free.",
+
+  "why.eyebrow": "Why it's free",
+  "why.title": "Free, because I wanted to build it.",
+  "why.lead":
+    "Praes is a passion project by Kristof Gombosuren — 100% free, with no account, subscription or credit card. I built it to go deep on AI engineering and AI-native software: multi-agent orchestration, retrieval-augmented generation (RAG), structured outputs and evaluation on real Belgian M&A data.",
+  "why.makerRole": "Maker of Praes · AI engineering & product",
+  "why.free": "Free. No strings, no paywall.",
+  "why.agent.tag": "Agentic orchestration",
+  "why.agent.title": "Multi-agent pipeline",
+  "why.agent.text": "Specialised agents for sourcing, screening, red-teaming and IC synthesis, with explicit tool calling, role separation and a deterministic fallback so every run stays reproducible.",
+  "why.rag.tag": "Retrieval-augmented generation",
+  "why.rag.title": "Grounded in public sources",
+  "why.rag.text": "RAG over KBO/BCE filings and NBB annual accounts: normalised facts with source year and citations, no invented numbers. The data pipeline is keyless and runs directly on public registers.",
+  "why.structured.tag": "Structured outputs & evals",
+  "why.structured.title": "JSON schema, guardrails, audit trail",
+  "why.structured.text": "Every analysis is validated against a strict schema, scored by a transparent deterministic model and logged in an audit trail. The LLM writes the narrative; figures and flags remain traceable.",
+  "why.stack.tag": "AI-native serverless stack",
+  "why.stack.title": "FastAPI · Vercel · cron",
+  "why.stack.text": "Serverless Python (FastAPI) on Vercel, SQLite with Vercel Blob state, scheduled radar scans via cron, PDF/XLSX rendering and an access-controlled deal workspace — with no external SaaS dependency.",
 
   "pricing.eyebrow": "Access",
   "pricing.title": "Two ways in. Completely free.",
@@ -396,7 +437,7 @@ const EN: Record<string, string> = {
   "footer.contact": "Contact",
   "footer.prokit": "Pro Kit for due diligence",
   "footer.rights": "All rights reserved.",
-  "footer.builtBy": "Built by",
+  "footer.builtBy": "Free passion project by",
   "footer.mock": "Demo environment — simulated data",
 
   "portal.title": "Workspace",

@@ -1,15 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   ArrowRight,
+  ArrowUpRight,
+  Braces,
   Check,
   CheckCircle2,
+  Database,
   FileText,
   Landmark,
+  Layers,
   Loader2,
   Lock,
   Search,
   ShieldCheck,
   Sparkles,
+  Workflow,
   X,
 } from "lucide-react";
 import { kboClientIssue, publicApi, PublicApiError } from "./publicApi";
@@ -350,6 +355,50 @@ export default function PublicSite({ lang, setLang }: Props) {
             >
               {t("pricing.customCta")} <ArrowRight size={15} />
             </a>
+          </div>
+        </div>
+      </section>
+
+
+      {/* -------------------------------------------------------------- why free */}
+      <section className="section why" id="gratis">
+        <div className="site-container why-grid">
+          <div className="why-intro">
+            <div className="overline"><span className="rule" /> {t("why.eyebrow")}</div>
+            <h2 className="why-title">{t("why.title")}</h2>
+            <p className="why-lead">{t("why.lead")}</p>
+            <div className="why-maker">
+              <span className="why-maker-avatar" aria-hidden="true">KG</span>
+              <div>
+                <span className="why-maker-name">Kristof Gombosuren</span>
+                <span className="why-maker-role">{t("why.makerRole")}</span>
+              </div>
+              <a
+                className="why-maker-link"
+                href="https://www.linkedin.com/in/kristofgb/"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                LinkedIn <ArrowUpRight size={15} />
+              </a>
+            </div>
+            <p className="why-free"><Check size={15} /> {t("why.free")}</p>
+          </div>
+
+          <div className="why-pillars">
+            {[
+              { icon: <Workflow size={19} />, k: "agent" },
+              { icon: <Database size={19} />, k: "rag" },
+              { icon: <Braces size={19} />, k: "structured" },
+              { icon: <Layers size={19} />, k: "stack" },
+            ].map((p) => (
+              <article className="why-pillar" key={p.k}>
+                <span className="why-pillar-icon">{p.icon}</span>
+                <span className="why-pillar-tag">{t(`why.${p.k}.tag`)}</span>
+                <h3>{t(`why.${p.k}.title`)}</h3>
+                <p>{t(`why.${p.k}.text`)}</p>
+              </article>
+            ))}
           </div>
         </div>
       </section>

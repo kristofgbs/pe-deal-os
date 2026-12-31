@@ -45,8 +45,8 @@
   --violet-bg: #eceaeF;
   --violet-line: #d4cfdd;
 
-  --display: "Newsreader", Georgia, "Times New Roman", serif;
-  --serif: "Newsreader", Georgia, "Times New Roman", serif;
+  --display: "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --serif: "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif;
   --sans: "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif;
   --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
 
@@ -118,7 +118,7 @@ button:disabled { cursor: not-allowed; }
 .brand-text {
   font-family: var(--display);
   font-size: 21px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.035em;
   line-height: 1;
   color: #f6f4ef;
@@ -1399,7 +1399,7 @@ tr.alert-row td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
   color: #f6f4ef;
   font-family: var(--display);
   font-size: 20px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.03em;
 }
 

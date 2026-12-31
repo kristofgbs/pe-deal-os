@@ -76,6 +76,7 @@ export function SiteHeader({ lang, setLang, t, config }: HeaderProps) {
         <Brand t={t} />
         <nav className="site-nav" aria-label="Hoofdnavigatie">
           <a href="/#hoe" onClick={(e) => { e.preventDefault(); goSection("hoe"); }}>{t("nav.how")}</a>
+          <a href="/#gratis" onClick={(e) => { e.preventDefault(); goSection("gratis"); }}>{t("nav.why")}</a>
           <a href="/#prijzen" onClick={(e) => { e.preventDefault(); goSection("prijzen"); }}>{t("nav.pricing")}</a>
           <a href="/radar" onClick={spaClick("/radar")}>{t("nav.radar")}</a>
         </nav>
@@ -115,6 +116,9 @@ export function SiteFooter({ t, config }: FooterProps) {
             <h4>{t("footer.product")}</h4>
             <a href="/#hoe" onClick={(e) => { e.preventDefault(); navigate("/"); window.setTimeout(() => document.getElementById("hoe")?.scrollIntoView({ behavior: "smooth" }), 80); }}>
               {t("nav.how")}
+            </a>
+            <a href="/#gratis" onClick={(e) => { e.preventDefault(); navigate("/"); window.setTimeout(() => document.getElementById("gratis")?.scrollIntoView({ behavior: "smooth" }), 80); }}>
+              {t("footer.why")}
             </a>
             <a href="/#prijzen" onClick={(e) => { e.preventDefault(); navigate("/"); window.setTimeout(() => document.getElementById("prijzen")?.scrollIntoView({ behavior: "smooth" }), 80); }}>
               {t("nav.pricing")}
