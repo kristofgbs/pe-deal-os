@@ -64,6 +64,16 @@ export default function WhyFreePage({ lang, setLang }: Props) {
       <section className="why-page-dark">
         <div className="site-container">
           <div className="why-page-hero">
+            <figure className="why-portrait">
+              <img
+                src="/kristof-gombosuren.jpg"
+                alt="Kristof Gombosuren"
+                width={960}
+                height={1200}
+              />
+              <figcaption>{t("whyPage.photoCaption")}</figcaption>
+            </figure>
+
             <div className="why-page-copy">
               <div className="overline"><span className="rule" /> {t("why.eyebrow")}</div>
               <h1 className="why-page-title">{t("whyPage.title")}</h1>

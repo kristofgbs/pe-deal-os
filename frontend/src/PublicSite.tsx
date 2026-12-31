@@ -324,6 +324,14 @@ export default function PublicSite({ lang, setLang }: Props) {
       {/* -------------------------------------------------------------- why strip */}
       <section className="section home-maker">
         <div className="site-container home-maker-grid">
+          <figure className="home-maker-photo">
+            <img
+              src="/kristof-gombosuren-sm.jpg"
+              alt="Kristof Gombosuren"
+              width={320}
+              height={400}
+            />
+          </figure>
           <div className="home-maker-copy">
             <div className="overline"><span className="rule" /> {t("why.eyebrow")}</div>
             <h2>{t("home.why.cardTitle")}</h2>
