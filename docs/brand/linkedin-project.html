@@ -10,42 +10,43 @@
   .canvas {
     position: relative; width: 1200px; height: 600px; overflow: hidden;
     background:
-      radial-gradient(720px 520px at 92% -10%, rgba(138, 28, 36, 0.10), transparent 70%),
-      radial-gradient(600px 420px at 8% 108%, rgba(138, 28, 36, 0.06), transparent 70%),
+      radial-gradient(760px 540px at 92% -12%, rgba(138, 28, 36, 0.11), transparent 70%),
+      radial-gradient(620px 440px at 4% 108%, rgba(138, 28, 36, 0.06), transparent 70%),
       #f1eee7;
     color: #0c0e10;
     font-family: 'Inter', Helvetica, Arial, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
-  .inner { position: absolute; inset: 0; padding: 52px 72px 46px; display: flex; flex-direction: column; justify-content: space-between; }
-  .top { display: flex; align-items: flex-start; justify-content: space-between; }
-  .mark { width: 52px; height: 52px; }
-  .accent { width: 14px; height: 14px; background: #8a1c24; margin-top: 4px; }
-  .wordmark {
-    font-size: 232px; font-weight: 600; line-height: 0.82; letter-spacing: -0.065em;
-    color: #0c0e10; margin-left: -12px;
+  .inner { position: absolute; inset: 0; padding: 54px 72px 54px; display: flex; flex-direction: column; justify-content: space-between; }
+  .top { display: flex; align-items: center; justify-content: space-between; }
+  .lockup { display: flex; align-items: center; gap: 20px; }
+  .mark { width: 82px; height: 82px; flex-shrink: 0; }
+  .wordmark { font-size: 76px; font-weight: 600; letter-spacing: -0.05em; line-height: 1; color: #0c0e10; }
+  .free { font-size: 46px; font-weight: 500; letter-spacing: -0.025em; color: #8a1c24; }
+  h1 {
+    font-size: 112px; font-weight: 600; line-height: 0.96; letter-spacing: -0.055em;
+    color: #0c0e10; white-space: nowrap;
   }
-  .bottom { display: flex; align-items: baseline; justify-content: space-between; gap: 24px; border-top: 1px solid rgba(12, 14, 16, 0.16); padding-top: 20px; }
-  .tagline { display: flex; align-items: center; gap: 16px; font-size: 40px; font-weight: 500; letter-spacing: -0.025em; color: #0c0e10; }
-  .tagline::before { content: ''; width: 34px; height: 3px; background: #8a1c24; flex-shrink: 0; }
-  .free { font-size: 40px; font-weight: 500; letter-spacing: -0.025em; color: #8a1c24; }
+  .sub { margin-top: 14px; font-size: 48px; font-weight: 500; letter-spacing: -0.028em; color: #55524b; }
 </style>
 </head>
 <body>
 <div class="canvas">
   <div class="inner">
     <div class="top">
-      <svg class="mark" viewBox="0 0 64 64" aria-hidden="true">
-        <rect width="64" height="64" fill="#0b0d0f"/>
-        <path fill-rule="evenodd" clip-rule="evenodd" d="M12 12H38V38H21V53H12V12ZM21 21H29V29H21V21Z" fill="#f4efe4"/>
-        <rect x="43" y="12" width="9" height="9" fill="#b33a46"/>
-      </svg>
-      <div class="accent"></div>
-    </div>
-    <div class="wordmark">Praes</div>
-    <div class="bottom">
-      <div class="tagline">M&amp;A Screening</div>
+      <div class="lockup">
+        <svg class="mark" viewBox="0 0 64 64" aria-hidden="true">
+          <rect width="64" height="64" fill="#0b0d0f"/>
+          <path fill-rule="evenodd" clip-rule="evenodd" d="M12 12H38V38H21V53H12V12ZM21 21H29V29H21V21Z" fill="#f4efe4"/>
+          <rect x="43" y="12" width="9" height="9" fill="#b33a46"/>
+        </svg>
+        <div class="wordmark">Praes</div>
+      </div>
       <div class="free">Gratis</div>
+    </div>
+    <div>
+      <h1>M&amp;A Screening</h1>
+      <div class="sub">voor Belgische bedrijven</div>
     </div>
   </div>
 </div>
