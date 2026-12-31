@@ -1268,7 +1268,9 @@ def _parse_json_cols(row: sqlite3.Row, columns: Tuple[str, ...]) -> Dict[str, An
 
 
 # ---- public company cache ---------------------------------------------- #
-def get_cached_company(enterprise_number: str, provider: str) -> Optional[Dict[str, Any]]:
+def get_cached_company(
+    enterprise_number: str, provider: str, allow_expired: bool = False
+) -> Optional[Dict[str, Any]]:
     with _lock, _connect() as conn:
         row = conn.execute(
             "SELECT * FROM public_company_cache WHERE enterprise_number = ? AND provider = ?",
@@ -1276,11 +1278,12 @@ def get_cached_company(enterprise_number: str, provider: str) -> Optional[Dict[s
         ).fetchone()
     if not row:
         return None
-    try:
-        if datetime.fromisoformat(row["expires_at"]) <= datetime.now(timezone.utc):
+    if not allow_expired:
+        try:
+            if datetime.fromisoformat(row["expires_at"]) <= datetime.now(timezone.utc):
+                return None
+        except Exception:
             return None
-    except Exception:
-        return None
     return {
         "enterprise_number": row["enterprise_number"],
         "provider": row["provider"],

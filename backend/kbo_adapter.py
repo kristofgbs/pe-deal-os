@@ -557,7 +557,7 @@ def _http_get_json(
             if resp.status_code in (429, 500, 502, 503, 504) and attempt < 2:
                 import time as _time
 
-                _time.sleep(0.5 * (2 ** attempt))
+                _time.sleep(1.0 * (2 ** attempt))
                 continue
             try:
                 body = resp.json()
@@ -1962,7 +1962,7 @@ def _http_get_text(
             if resp.status_code in (429, 500, 502, 503, 504) and attempt < 2:
                 import time as _time
 
-                _time.sleep(0.5 * (2 ** attempt))
+                _time.sleep(1.0 * (2 ** attempt))
                 continue
             return resp.status_code, resp.text
         except Exception as exc:  # network / timeout
@@ -2243,7 +2243,18 @@ def fetch_company(ent: str, bypass_cache: bool = False) -> Dict[str, Any]:
         return normalized
 
     # live providers
-    normalized = _fetch_live(provider, ent)
+    try:
+        normalized = _fetch_live(provider, ent)
+    except CompanyNotFoundError:
+        raise
+    except ProviderError:
+        # Upstream (e.g. NBB consultation) may rate-limit bursts. Fall back to a
+        # previously cached profile even when its TTL elapsed so recurring
+        # lookups keep working during upstream throttling.
+        stale = db.get_cached_company(ent, provider, allow_expired=True)
+        if stale and isinstance(stale.get("normalized"), dict) and stale["normalized"].get("name"):
+            return stale["normalized"]
+        raise
     db.set_cached_company(
         ent, provider,
         {"source": provider, "enterprise_number": ent, "fetched_at": normalized.get("fetched_at")},
