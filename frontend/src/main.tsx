@@ -131,3 +131,9 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     <Root />
   </React.StrictMode>,
 );
+
+try {
+  window.sessionStorage.removeItem("praes_boot_retry");
+} catch {
+  // storage unavailable — nothing to clear
+}
