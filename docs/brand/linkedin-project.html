@@ -1,17 +1,16 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="nl">
 <head>
 <meta charset="utf-8" />
 <title>Praes — LinkedIn project image</title>
 <style>
   @font-face { font-family: 'Inter'; font-style: normal; font-weight: 400 700; src: url('../../frontend/public/fonts/inter-normal-400-700.woff2') format('woff2'); }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { background: #0b0d0f; }
+  html, body { width: 1200px; height: 600px; overflow: hidden; background: #0b0d0f; }
   .canvas {
-    position: relative; width: 1250px; height: 1000px; overflow: hidden;
+    position: relative; width: 1200px; height: 600px; overflow: hidden;
     background:
-      radial-gradient(760px 520px at 88% -4%, rgba(124, 30, 41, 0.42), transparent 62%),
-      radial-gradient(520px 420px at 4% 104%, rgba(124, 30, 41, 0.16), transparent 64%),
+      radial-gradient(600px 420px at 14% -12%, rgba(124, 30, 41, 0.36), transparent 65%),
       #0b0d0f;
     color: #f4efe4;
     font-family: 'Inter', Helvetica, Arial, sans-serif;
@@ -20,54 +19,33 @@
   .grid {
     position: absolute; inset: 0;
     background-image:
-      linear-gradient(to right, rgba(244, 239, 228, 0.045) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(244, 239, 228, 0.035) 1px, transparent 1px);
-    background-size: 125px 125px;
-    mask-image: linear-gradient(to bottom, rgba(0,0,0,.85), rgba(0,0,0,.15));
+      linear-gradient(to right, rgba(244, 239, 228, 0.04) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(244, 239, 228, 0.03) 1px, transparent 1px);
+    background-size: 100px 100px;
   }
-  .frame { position: absolute; inset: 38px; border: 1px solid rgba(244, 239, 228, 0.14); }
-  .inner { position: absolute; inset: 38px; padding: 72px 78px 66px; display: flex; flex-direction: column; justify-content: space-between; }
-  .top { display: flex; align-items: flex-start; justify-content: space-between; }
-  .lockup { display: flex; align-items: center; gap: 20px; }
-  .mark { width: 52px; height: 52px; flex-shrink: 0; }
-  .kicker { margin-top: 7px; font-size: 9.5px; font-weight: 600; letter-spacing: 0.3em; text-transform: uppercase; color: rgba(244, 239, 228, 0.5); }
-  .top-meta { text-align: right; font-size: 9px; font-weight: 600; letter-spacing: 0.26em; text-transform: uppercase; color: rgba(244, 239, 228, 0.42); line-height: 2.1; padding-top: 4px; }
-  .hero { display: grid; grid-template-columns: minmax(0, 1fr) 296px; gap: 58px; align-items: end; margin-top: 22px; }
-  .eyebrow { display: flex; align-items: center; gap: 12px; font-size: 10px; font-weight: 600; letter-spacing: 0.28em; text-transform: uppercase; color: #c9818a; margin-bottom: 26px; }
-  .eyebrow::before { content: ''; width: 28px; height: 1px; background: #c9818a; }
+  .inner {
+    position: absolute; inset: 0; padding: 56px 68px 58px;
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .top { display: flex; align-items: center; justify-content: space-between; }
+  .lockup { display: flex; align-items: center; gap: 16px; }
+  .mark { width: 60px; height: 60px; flex-shrink: 0; }
+  .wordmark { font-size: 56px; font-weight: 600; letter-spacing: -0.045em; line-height: 1; color: #f7f2e8; }
+  .accent { width: 20px; height: 20px; background: #b33a46; }
   h1 {
-    font-size: 108px; font-weight: 600; line-height: 0.96; letter-spacing: -0.045em;
-    color: #f7f2e8;
+    font-size: 142px; font-weight: 600; line-height: 0.94; letter-spacing: -0.055em;
+    color: #f7f2e8; white-space: nowrap;
   }
-  h1 em { font-style: normal; font-weight: 500; color: #e3b7b4; }
-  h1 .dot { color: #b33a46; }
-  .lead { margin-top: 34px; max-width: 520px; font-size: 19px; line-height: 1.55; color: rgba(244, 239, 228, 0.58); }
-  .plate {
-    background: rgba(10, 12, 14, 0.82);
-    border: 1px solid rgba(244, 239, 228, 0.16);
-    padding: 26px 24px 22px;
-    box-shadow: 0 34px 70px -34px rgba(0, 0, 0, 0.85);
+  .sub {
+    display: flex; align-items: center; gap: 18px; margin-top: 26px;
+    font-size: 48px; font-weight: 500; letter-spacing: -0.03em; color: #e3b7b4;
   }
-  .plate-label { font-size: 8.5px; font-weight: 600; letter-spacing: 0.24em; text-transform: uppercase; color: rgba(244, 239, 228, 0.42); }
-  .plate-score { display: flex; align-items: baseline; gap: 8px; margin-top: 18px; }
-  .plate-band { margin-top: 12px; font-size: 9px; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: #d9a6a2; }
-  .bar { height: 2px; background: rgba(244, 239, 228, 0.12); margin: 20px 0 22px; position: relative; }
-  .bar span { position: absolute; inset: 0 auto 0 0; width: 78%; background: #b33a46; }
-  .plate-row { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 0; border-top: 1px solid rgba(244, 239, 228, 0.09); font-size: 11px; color: rgba(244, 239, 228, 0.46); }
-  .plate-row b { font-weight: 500; color: rgba(247, 242, 232, 0.9); font-variant-numeric: tabular-nums; }
-  .plate-flag { margin-top: 14px; padding-top: 13px; border-top: 1px solid rgba(244, 239, 228, 0.09); display: flex; align-items: center; gap: 8px; font-size: 10.5px; color: #d9a6a2; }
-  .plate-flag i { width: 5px; height: 5px; background: #b33a46; flex-shrink: 0; }
-  .bottom { border-top: 1px solid rgba(244, 239, 228, 0.16); padding-top: 28px; display: flex; align-items: flex-end; justify-content: space-between; gap: 28px; }
-  .bottom-left { display: flex; flex-direction: column; gap: 7px; }
-  .bottom-kicker { font-size: 9px; font-weight: 600; letter-spacing: 0.26em; text-transform: uppercase; color: rgba(244, 239, 228, 0.38); }
-  .bottom-right { text-align: right; }
-  .byline { margin-top: 7px; font-size: 8.5px; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: rgba(244, 239, 228, 0.38); }
+  .sub::before { content: ''; width: 40px; height: 3px; background: #b33a46; flex-shrink: 0; }
 </style>
 </head>
 <body>
 <div class="canvas">
   <div class="grid"></div>
-  <div class="frame"></div>
   <div class="inner">
     <div class="top">
       <div class="lockup">
@@ -76,41 +54,13 @@
           <path fill-rule="evenodd" clip-rule="evenodd" d="M12 12H38V38H21V53H12V12ZM21 21H29V29H21V21Z" fill="#0b0d0f"/>
           <rect x="43" y="12" width="9" height="9" fill="#8a1c24"/>
         </svg>
-        <div>
-          <div class="wordmark">Praes</div>
-          <div class="kicker">M&amp;A Screening</div>
-        </div>
+        <div class="wordmark">Praes</div>
       </div>
-      <div class="top-meta">Belgium<br/>KBO/BCE · NBB</div>
+      <div class="accent"></div>
     </div>
-
-    <div class="hero">
-      <div>
-        <div class="eyebrow">Acquisition intelligence</div>
-        <h1>Clarity<br/>before the<br/><em>first call</em><span class="dot">.</span></h1>
-        <p class="lead">Public-filing screening for Belgian acquisitions. One number in, a clear view on the target out.</p>
-      </div>
-      <aside class="plate">
-        <div class="plate-label">Acquisition Fit</div>
-        <div class="plate-score"><strong>78</strong><span>/ 100</span></div>
-        <div class="plate-band">Strong profile</div>
-        <div class="bar"><span></span></div>
-        <div class="plate-row"><span>Turnover</span><b>€ 10.4m</b></div>
-        <div class="plate-row"><span>Equity</span><b>€ 3.5m</b></div>
-        <div class="plate-row"><span>Net margin</span><b>9.3%</b></div>
-        <div class="plate-flag"><i></i> 1 red flag to review</div>
-      </aside>
-    </div>
-
-    <div class="bottom">
-      <div class="bottom-left">
-        <div class="bottom-kicker">Free passion project · No account · Public data only</div>
-        <div class="bottom-copy">Belgian mid-market, screened in ten seconds.</div>
-      </div>
-      <div class="bottom-right">
-        <div class="url">praes.vercel.app</div>
-        <div class="byline">Built by Kristof Gombosuren · Free</div>
-      </div>
+    <div>
+      <h1>M&amp;A Screening</h1>
+      <div class="sub">Gratis</div>
     </div>
   </div>
 </div>

@@ -1466,3 +1466,9 @@
   .home-hero-copy .hero-lead { font-size: 15px; }
   .dossier-outline { padding: 22px 18px 18px; }
 }
+
+/* No-photo layouts */
+.home-maker-grid { display: block; }
+.home-maker-copy { max-width: 820px; }
+.why-page-hero { display: block; }
+.why-page-copy { max-width: 840px; }
