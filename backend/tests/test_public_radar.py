@@ -1,5 +1,6 @@
 """Tests for the public Praes radar (review-hardened, real artefacts)."""
 
+import datetime
 import hashlib
 import hmac
 import json
@@ -21,6 +22,22 @@ import scoring
 import seed
 
 client = TestClient(main.app)
+
+
+def _pin_scoring_date(monkeypatch):
+    """Keep score assertions deterministic when the calendar year rolls over."""
+    fixed = datetime.date(2026, 12, 31)
+    orig_score = scoring.acquisition_score
+    orig_flags = scoring.generate_red_flags
+
+    def _score(company, metrics, red_flags, today=None):
+        return orig_score(company, metrics, red_flags, today=fixed)
+
+    def _flags(company, metrics, today=None):
+        return orig_flags(company, metrics, today=fixed)
+
+    monkeypatch.setattr(scoring, "acquisition_score", _score)
+    monkeypatch.setattr(scoring, "generate_red_flags", _flags)
 
 VANDERMEER = "0437123471"
 LENAERTS = "0763982193"
@@ -583,6 +600,7 @@ def test_weekly_radar_filters_dedupe_workbook_and_scheduler(monkeypatch, tmp_pat
     monkeypatch.setenv("KBO_PROVIDER", "mock")
     monkeypatch.setenv("APP_ENV", "development")
     monkeypatch.setenv("EMAIL_PROVIDER", "mock")
+    _pin_scoring_date(monkeypatch)
     monkeypatch.setattr(db, "REPORTS_DIR", str(tmp_path / "reports"))
 
     # validation

@@ -1664,3 +1664,49 @@
   .rep-doc,
   .rep-footer-inner { max-width: 1320px; }
 }
+
+
+/* Radar results become readable cards on phones */
+@media (max-width: 760px) {
+  .radar-table-wrap { border: none; background: transparent; overflow: visible; }
+  .radar-table { display: block; width: 100%; min-width: 0; }
+  .radar-table thead { display: none; }
+  .radar-table tbody { display: block; }
+  .radar-table tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 14px;
+    margin-bottom: 10px;
+    padding: 15px 14px;
+    border: 1px solid var(--line);
+    background: var(--card);
+  }
+  .radar-table tbody tr:last-child { margin-bottom: 0; }
+  .radar-table td {
+    display: block;
+    padding: 0;
+    border: none;
+    text-align: left;
+    white-space: normal;
+    max-width: none;
+    line-height: 1.45;
+  }
+  .radar-table td:first-child {
+    grid-column: 1 / -1;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .radar-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 4px;
+    font-size: 8.5px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .radar-table td.radar-nace,
+  .radar-table td.radar-flags-cell { grid-column: 1 / -1; }
+  .radar-table tbody tr:hover td { background: transparent; }
+}

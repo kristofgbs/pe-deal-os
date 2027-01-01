@@ -139,20 +139,20 @@ export default function RadarPage({ lang, setLang }: Props) {
                       <tbody>
                         {matches.map((m) => (
                           <tr key={m.enterprise_number}>
-                            <td>
+                            <td data-label={t("radar.results.colCompany")}>
                               <strong className="radar-company">{m.name || "—"}</strong>
                               <span className="radar-company-num">{m.formatted_number || m.enterprise_number}</span>
                             </td>
-                            <td>
+                            <td data-label={t("radar.results.colScore")}>
                               <span className={`radar-score band-${m.band}`}>{m.score}</span>
                               <span className="radar-band">{BAND_LABELS[lang][m.band] || m.band}</span>
                             </td>
-                            <td>{m.region ? REGION_LABELS[lang][m.region] || m.region : "—"}</td>
-                            <td className="radar-nace">{m.nace_text || "—"}</td>
-                            <td>{m.latest_year ?? "—"}</td>
-                            <td>{m.turnover_eur === null ? "—" : formatEur(m.turnover_eur, t)}</td>
-                            <td>{m.equity_eur === null ? "—" : formatEur(m.equity_eur, t)}</td>
-                            <td className="radar-flags-cell">
+                            <td data-label={t("radar.results.colRegion")}>{m.region ? REGION_LABELS[lang][m.region] || m.region : "—"}</td>
+                            <td className="radar-nace" data-label={t("radar.results.colNace")}>{m.nace_text || "—"}</td>
+                            <td data-label={t("radar.results.colYear")}>{m.latest_year ?? "—"}</td>
+                            <td data-label={t("radar.results.colTurnover")}>{m.turnover_eur === null ? "—" : formatEur(m.turnover_eur, t)}</td>
+                            <td data-label={t("radar.results.colEquity")}>{m.equity_eur === null ? "—" : formatEur(m.equity_eur, t)}</td>
+                            <td className="radar-flags-cell" data-label={t("radar.results.colFlags")}>
                               {m.red_flag_count > 0 ? `${m.red_flag_count} · ${m.red_flags_text}` : "—"}
                             </td>
                           </tr>

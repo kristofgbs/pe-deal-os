@@ -1,5 +1,6 @@
 """Tests for fully free Praes mode: free reports, free radar permalinks, cron, seed."""
 
+import datetime
 import json
 
 import pytest
@@ -10,6 +11,7 @@ import db
 import kbo_adapter
 import main
 import radar
+import scoring
 import seed
 
 client = TestClient(main.app)
@@ -31,6 +33,22 @@ def _mock_env(monkeypatch, **extra):
     monkeypatch.delenv("CRON_SECRET", raising=False)
     for k, v in extra.items():
         monkeypatch.setenv(k, v)
+
+
+def _pin_scoring_date(monkeypatch):
+    """Keep score assertions deterministic when the calendar year rolls over."""
+    fixed = datetime.date(2026, 12, 31)
+    orig_score = scoring.acquisition_score
+    orig_flags = scoring.generate_red_flags
+
+    def _score(company, metrics, red_flags, today=None):
+        return orig_score(company, metrics, red_flags, today=fixed)
+
+    def _flags(company, metrics, today=None):
+        return orig_flags(company, metrics, today=fixed)
+
+    monkeypatch.setattr(scoring, "acquisition_score", _score)
+    monkeypatch.setattr(scoring, "generate_red_flags", _flags)
 
 
 # --------------------------------------------------------------------------- #
@@ -102,6 +120,7 @@ def test_free_radar_without_payment_or_email(monkeypatch, tmp_path):
     from openpyxl import load_workbook
 
     _mock_env(monkeypatch)
+    _pin_scoring_date(monkeypatch)
     monkeypatch.setattr(db, "REPORTS_DIR", str(tmp_path / "reports"))
 
     # validation
