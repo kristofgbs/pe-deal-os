@@ -3,7 +3,7 @@
 {$DOMAIN} {
 	encode zstd gzip
 
-	# Everything (UI, API, Stripe webhook) goes to the single app container.
+	# Everything (UI and API) goes to the single app container.
 	reverse_proxy app:8000
 
 	# Optional security headers. The app itself never embeds third-party scripts.
@@ -15,7 +15,7 @@
 		-Server
 	}
 
-	# Stripe webhooks must reach the app unmodified; 2 MB is plenty for an event.
+	# Keep request bodies small; 2 MB is plenty for JSON and form calls.
 	request_body {
 		max_size 2MB
 	}

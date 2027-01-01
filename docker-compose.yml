@@ -1,7 +1,7 @@
-# Praes — single-server deployment behind Caddy (HTTPS + webhook proxy).
+# Praes — optional single-server deployment behind Caddy (automatic HTTPS).
 #
 # Usage on a fresh VPS (Docker + Compose installed):
-#   cp .env.example .env && nano .env          # set APP_ENV=production and your keys
+#   cp .env.example .env && nano .env          # set APP_ENV=production and live data settings
 #   docker compose up -d --build
 #
 # Caddy gets automatic Let's Encrypt certificates for $DOMAIN (set it in .env).

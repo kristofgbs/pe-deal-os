@@ -1,199 +1,91 @@
 # Deploying Praes
 
-## Option A — Vercel (public demo, zero-ops)
+Praes runs in production as **one Vercel serverless Python function** serving the prebuilt React UI (`frontend/dist`) and the FastAPI API. SQLite state and generated PDF/XLSX files are mirrored to a private Vercel Blob store. There is no Stripe, no paid AI endpoint and no required email provider.
 
-The repository ships `vercel.json` and `api/index.py`: one Python serverless function serves the UI, API, reports and workspace at a single URL.
+Live deployment: **https://praes.vercel.app**
 
-```bash
-vercel link
-vercel storage create praes-state --type blob --access private --region fra1
-vercel storage connect praes-state
-vercel env add APP_ENV production           # value: development (mock data) or production
-vercel env add MOCK_MODE production         # true for demo
-vercel env add PUBLIC_DATA_MODE production  # mock
-vercel env add PE_DATA_DIR production       # /tmp/praes-data
-vercel env add PE_DB_PATH production        # /tmp/praes-data/pe_os.db
-vercel env add PRAES_SYNC_FULFILMENT production  # 1 — run report + first digest inline
-vercel env add PRAES_DISABLE_SCHEDULER production # 1
-vercel env add APP_BASE_URL production      # https://<your-project>.vercel.app
-vercel env add APP_PASSWORD production      # workspace access code
-vercel deploy --prod
-```
+## Production environment
 
-Notes: Vercel's disk is read-only outside `/tmp`; `backend/blob_sync.py` mirrors the SQLite database and generated PDF/XLSX files to a private Vercel Blob store around every API call, so all function instances share state. `vercel-blob` comes from `requirements.txt`. For a persistent production database without Blob, use Option B below.
+| Variable | Value | Why |
+| --- | --- | --- |
+| `APP_ENV` | `production` | Blocks mock checkout and mock company data |
+| `MOCK_MODE` | `false` | Uses real public data and deterministic report writer |
+| `PUBLIC_DATA_MODE` | `live` | Forces the live public-data provider |
+| `KBO_PROVIDER` | `be_public` | Free official KBO/BCE page + NBB consultation, no key |
+| `PUBLIC_REPORT_WRITER` | `deterministic` | Free, no-model report composition |
+| `PRAES_SYNC_FULFILMENT` | `1` | Generate the dossier inline before returning the link |
+| `PRAES_DISABLE_SCHEDULER` | `1` | No in-process scheduler on serverless |
+| `APP_BASE_URL` | `https://praes.vercel.app` | Canonical links and exports |
+| `PE_DATA_DIR` | `/tmp/praes-data` | Writable serverless temp directory |
+| `PE_DB_PATH` | `/tmp/praes-data/pe_os.db` | Writable SQLite path |
+| `CRON_SECRET` | optional secret | Required only if `/api/cron/radar` is called manually outside Vercel cron |
 
-## Option B — Docker on a VPS
+Public pricing is always €0 (`free_mode: true`, all prices 0). Leave Stripe variables and model endpoints empty.
 
-One small server, two containers:
+## Vercel setup
 
-| Container | Role |
-|---|---|
-| `app` | FastAPI + the prebuilt React UI (`frontend/dist`). Serves the storefront, the report pages, `/api/public/*`, the Stripe webhook and the private `/workspace`. SQLite + generated reports live on the `radar_data` volume. |
-| `caddy` | Automatic HTTPS (Let's Encrypt) for `$DOMAIN`, reverse proxy to `app:8000`, security headers. Only Caddy listens on ports 80/443. |
-
-No Node.js is needed on the server: the UI is built inside the Docker image.
-
-## 1. Prerequisites
-
-- A Linux VPS with Docker Engine + Compose plugin, 1 GB RAM is enough.
-- A domain (`DOMAIN=radar.example.be`) with an **A record** pointing to the server's IP. Caddy needs ports 80 and 443 reachable.
-- A **Stripe** account with two prices:
-  - one-time price of **€29** for the IC report → `STRIPE_PRICE_ID_REPORT`
-  - recurring monthly price of **€49** for the Weekly Sector Screening → `STRIPE_PRICE_ID_RADAR_WEEKLY`
-- A sender domain for email (Resend or SMTP) and, for real company data, KBO/BCE provider credentials.
-
-## 2. Configure `.env`
+- Project: `praes` — framework preset other, no build command required; UI is committed in `frontend/dist`.
+- Serverless entry point: `api/index.py`; configuration in `vercel.json` (rewrites, 60s max duration, cron).
+- State: private Vercel Blob store `praes-state`, connected to the project.
+- Cron: `vercel.json` schedules `GET /api/cron/radar` daily at 05:00 UTC. Vercel sends `x-vercel-cron: 1`; when `CRON_SECRET` is set, send `Authorization: Bearer <secret>` for manual runs.
+- Deploy only when the build and tests pass:
 
 ```bash
-git clone <your-repo> praes && cd praes
-cp .env.example .env
-nano .env
+cd frontend && npx tsc --noEmit && npm run build
+cd ../backend && PYTHONPATH=. .venv/bin/pytest tests -q
+cd .. && git add -A && git commit -m "…" && git push origin main
+vercel deploy --prod --yes
 ```
 
-Minimum for production:
+## Public data providers
 
-| Variable | Value |
-|---|---|
-| `APP_ENV` | `production` |
-| `DOMAIN` | `app.example.be` |
-| `APP_BASE_URL` | `https://app.example.be` |
-| `MOCK_MODE` | `false` |
-| `PUBLIC_DATA_MODE` | `live` |
-| `KBO_PROVIDER` | `api_bce` (recommended), `cbeapi` (identity only) or `custom_http` |
-| `KBO_API_KEY` / `KBO_API_SECRET` | API BCE v2 credentials (`X-API-Key` + `X-API-Secret`) |
-| `STRIPE_SECRET_KEY` | Stripe secret key (`sk_live_…`) |
-| `STRIPE_WEBHOOK_SECRET` | signing secret of the webhook endpoint (`whsec_…`) |
-| `STRIPE_PRICE_ID_REPORT` | Stripe price ID for the €29 report |
-| `STRIPE_PRICE_ID_RADAR_WEEKLY` | Stripe price ID for the €49/month screening |
-| `EMAIL_PROVIDER` | `resend` or `smtp` |
-| `RESEND_API_KEY` / `SMTP_*` | provider credentials |
-| `EMAIL_FROM` | verified sender, e.g. `hello@yourdomain.be` |
-| `OWNER_NOTIFY_EMAIL` | receives €299 custom screening leads and payment/generation failures |
-| `SUPPORT_EMAIL`, `COMPANY_LEGAL_NAME`, `COMPANY_VAT`, `COMPANY_ADDRESS` | shown on the legal pages and footer — replace every placeholder |
-| `APP_PASSWORD` | strong access code for the private `/workspace` |
-| `TRUST_PROXY_HEADERS` | `true` (set by `docker-compose.yml`; real client IPs come through Caddy) |
+| `KBO_PROVIDER` | Status |
+| --- | --- |
+| `be_public` | Production. Free official KBO/BCE page + NBB annual accounts consultation; no credentials. |
+| `be_official` | Optional official KBO SOAP + NBB API; needs `KBO_WS_*` / `NBB_API_KEY`. |
+| `mock` | Deterministic fictional fixtures for local mode only. Refused in production. |
+| `api_bce` / `cbeapi` / `custom_http` | Alternate adapters kept for compatibility; not used in production. |
 
-Prices are **never** taken from the browser. The server charges the Stripe Price IDs above; the euro amounts in `.env.example` are display/config values only.
+Responses are cached in SQLite (`CACHE_TTL_HOURS`, default 24). All ratios, scores, red flags and report prose are computed/generated deterministically in Python (`backend/scoring.py`, `backend/reports.py`) so the public product has no model cost.
 
-### Why mock data is blocked in production
-
-With `APP_ENV=production`, `MOCK_MODE=false` or `PUBLIC_DATA_MODE=live`, the public company provider refuses `mock` and the app refuses mock-pay. Missing provider or Stripe keys surface as clear errors (`503`) instead of invented numbers.
-
-## 3. Stripe setup
-
-1. **Products → Prices**: create the two prices listed above (the amounts must match your displayed prices; Stripe Price IDs decide the real charge).
-2. **Developers → Webhooks → Add endpoint**:
-   - URL: `https://app.example.be/api/public/webhooks/stripe`
-   - Events: `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_failed`
-   - Copy the signing secret into `STRIPE_WEBHOOK_SECRET`.
-   - Webhook deliveries are signature-verified and recorded in `webhook_events`; duplicates are acknowledged without reprocessing.
-3. **Settings → Billing → Customer portal**: enable it (invoices, payment method, cancel subscription). Optional: set `STRIPE_BILLING_PORTAL_RETURN_URL`, otherwise the homepage is used.
-4. Do a live test purchase with a real card before announcing the product.
-
-## 4. Launch
+## Verify a deployment
 
 ```bash
-docker compose up -d --build
-docker compose logs -f app
-curl https://app.example.be/health
-curl https://app.example.be/api/public/config
+curl -s https://praes.vercel.app/health
+curl -s https://praes.vercel.app/api/public/config
+# expect: "checkout_mode":"free", "free_mode":true, all pricing 0
+
+# Full free dossier
+curl -s -X POST https://praes.vercel.app/api/public/report \
+  -H 'Content-Type: application/json' \
+  -d '{"enterprise_number":"0403.170.701","lang":"nl"}'
+# → { ok: true, status: "ready", amount_cents: 0, report_url: "/report/…" }
+
+# PDF / Excel downloads return 200 with application/pdf and spreadsheet MIME types
+
+# Free weekly sector screening (runs the first scan inline)
+curl -s -X POST https://praes.vercel.app/api/public/radar \
+  -H 'Content-Type: application/json' \
+  -d '{"sector_nace_codes":["hvac"],"region":"flanders","lang":"nl"}'
+# → { ok: true, amount_cents_monthly: 0, matches: [...], radar_url: "/radar?t=…" }
 ```
 
-`/api/public/config` must show `"app_env":"production"`, `"mock_public_data":false` and `"checkout_mode":"stripe"`.
-
-The container starts the FastAPI app with uvicorn; the background scheduler thread starts with the API and processes `weekly_sector_radar` subscriptions plus due scheduled jobs.
-
-## 5. Seed the screening candidates
-
-The weekly screening scans `kbo_seed_enterprises` by NACE code and region before it calls the provider per candidate. Import a CSV (columns: `enterprise_number, nace_code, name, region, status, municipality`; region = `flanders | brussels | wallonia`):
+## Local run
 
 ```bash
-docker compose cp samples/kbo_seed_sample.csv app:/tmp/seed.csv
-docker compose exec app python /app/backend/scripts/import_kbo_seed.py /tmp/seed.csv
-# overwrite everything instead of upserting:
-docker compose exec app python /app/backend/scripts/import_kbo_seed.py /tmp/seed.csv --truncate
+./start.sh        # creates .venv, installs backend deps, serves http://127.0.0.1:8000
 ```
 
-Invalid KBO numbers (mod-97 check) are skipped and counted. The script never calls the network.
+Defaults are mock mode with zero keys. To run local with live public data, set `MOCK_MODE=false`, `PUBLIC_DATA_MODE=live`, `KBO_PROVIDER=be_public`, `PUBLIC_REPORT_WRITER=deterministic` in `.env`.
 
-## 6. Public data providers
+## Legacy modules
 
-| `KBO_PROVIDER` | What is verified | What to check live |
-|---|---|---|
-| `api_bce` | API BCE v2 endpoints `GET /enterprise/{num}`, `/financial?years=3`, `/roles`; header auth `X-API-Key` + `X-API-Secret`; field mapping in `backend/kbo_adapter.py`. | Run one known company through `/api/public/preview` after setting the keys. Base URL defaults to `https://companybelgium.be/api/v2`. |
-| `cbeapi` | Identity, NACE and address mapping (`/companies/{number}`). | **Not verified**: the financial statements schema is not machine-verified here and is not guessed. `cbeapi` raises a config error when annual accounts are requested. Use `api_bce`, `custom_http`, or extend the adapter after checking the real payload. |
-| `custom_http` | Calls `GET {KBO_API_BASE_URL}/company/{enterprise_number}` with `Accept: application/json` and optional `X-API-Key`. | Must return JSON (wrapped in `{ "data": … }` or flat) with the normalized contract below. |
+`backend/agents.py`, `orchestrator.py`, `model_router.py`, `tools.py`, `billing.py` and `seed.py` remain for research and the 78-test suite. They are not linked in the public UI, require no production configuration, and never charge or email anyone. `/workspace` redirects to `/`.
 
-### `custom_http` contract
+## Notes
 
-```json
-{
-  "data": {
-    "enterprise_number": "0437123471",
-    "name": "Example BV",
-    "legal_form": "Besloten vennootschap (BV)",
-    "status": "active",
-    "start_date": "2009-04-15",
-    "municipality": "Antwerpen",
-    "postal_code": "2000",
-    "region": "flanders",
-    "nace_codes": [{ "code": "4322", "label": "Installatie van verwarming" }],
-    "website": "https://example.be",
-    "company_size_category": "small",
-    "management_roles": [{ "name": "Jan Peeters", "role": "Bestuurder", "start_date": "2020-01-01" }],
-    "recent_gazette_events": [{ "date": "2026-01-10", "description": "Annual accounts filed" }],
-    "financial_years": [
-      {
-        "year": 2025, "filing_model": "full", "filing_date": "2026-05-12",
-        "is_late_filing": false,
-        "turnover_eur": 10400000, "gross_margin_eur": 3016000,
-        "operating_profit_eur": 1392000, "depreciation_eur": 116000,
-        "ebitda_eur": null, "net_income_eur": 962000, "equity_eur": 3520000,
-        "total_assets_eur": 6000000, "current_assets_eur": 4250000,
-        "short_term_debt_eur": 1850000, "long_term_debt_eur": 630000,
-        "cash_eur": 1140000, "employees_fte": 42
-      }
-    ]
-  }
-}
-```
-
-Missing fields must be `null`, never invented. The app computes ratios, the Acquisition Fit Score, red flags and EBITDA proxies itself in Python (`backend/scoring.py`).
-
-## 7. Email and the weekly screening
-
-- `EMAIL_PROVIDER=mock` logs previews as *Draft only — not sent*. Set `resend` (`RESEND_API_KEY`) or `smtp` (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`).
-- Subscriptions created through Stripe are activated by the webhook. The scheduler thread checks due subscriptions every few seconds and sends the digest plus Excel export link; enterprises already sent to a subscriber are never repeated.
-- Run one test subscription in Stripe test mode and confirm the first digest arrives.
-
-## 8. Backups and updates
-
-```bash
-# Backup: SQLite database + generated PDF/XLSX reports
-docker run --rm -v kmo-radar_radar_data:/data -v "$PWD":/backup alpine \
-  tar czf /backup/radar-backup-$(date +%F).tar.gz -C /data .
-
-# Update
-git pull && docker compose up -d --build
-```
-
-Caddy certificates live in the `caddy_data` volume and renew automatically.
-
-## 9. Local run with the same image
-
-```bash
-docker build -t kmo-radar .
-docker run --rm -p 8000:8000 -e MOCK_MODE=true -e APP_ENV=development -e APP_PASSWORD=dev \
-  -v radar_local_data:/data kmo-radar
-```
-
-## 10. Go-live checklist
-
-- [ ] Every placeholder in `.env` replaced (`SUPPORT_EMAIL`, `COMPANY_LEGAL_NAME`, `COMPANY_VAT`, `COMPANY_ADDRESS`, `EMAIL_FROM`).
-- [ ] Legal pages reviewed for your jurisdiction (controller identity, VAT, right of withdrawal/waiver wording, processor list).
-- [ ] `APP_ENV=production`, `MOCK_MODE=false`, `PUBLIC_DATA_MODE=live`, `APP_PASSWORD` set to a strong code.
-- [ ] Stripe live prices + webhook secret set; one real test payment + refund done.
-- [ ] Real email delivered (report ready, screening digest, custom screening lead to `OWNER_NOTIFY_EMAIL`).
-- [ ] One known company checked end-to-end: preview → report → PDF/XLSX → audit log.
-- [ ] Seed CSV imported and one weekly screening digest verified.
-- [ ] Backups scheduled and restore tested.
+- Rate limits: `REPORT_RATE_LIMIT_PER_IP_PER_DAY` (default 25) and `RADAR_RATE_LIMIT_PER_IP_PER_DAY` (default 10) per hashed IP.
+- Legal pages read `COMPANY_LEGAL_NAME`, `COMPANY_VAT`, `COMPANY_ADDRESS` and `SUPPORT_EMAIL`; set them in Vercel env.
+- No raw IP addresses are stored; only salted hashes for daily limits.
+- The score includes a filing-recency component, so scores can change slightly when the calendar year rolls over.
+- The public product uses no Stripe, no paid model endpoint and no email provider by default.

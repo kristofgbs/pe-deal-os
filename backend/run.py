@@ -2,7 +2,6 @@
 """Start Praes: one server, one URL.
 
 - loads the repo-root .env (copied from .env.example on first run)
-- generates a random access code if APP_PASSWORD is still empty
 - picks the first free port from 8000
 - serves the bundled web interface and the API from a single process
 - opens the browser (disable with PE_NO_OPEN=1)
@@ -11,7 +10,6 @@
 from __future__ import annotations
 
 import os
-import secrets
 import shutil
 import socket
 import sys
@@ -32,8 +30,8 @@ def _read_env_value(text: str, key: str) -> str:
     return ""
 
 
-def ensure_env() -> tuple[str, str, str]:
-    """Return (access_code, mock_mode, env_created_note)."""
+def ensure_env() -> tuple[str, str]:
+    """Return (mock_mode, env_created_note)."""
     created = ""
     if not os.path.isfile(ENV_PATH) and os.path.isfile(EXAMPLE_PATH):
         shutil.copyfile(EXAMPLE_PATH, ENV_PATH)
@@ -42,26 +40,8 @@ def ensure_env() -> tuple[str, str, str]:
     if os.path.isfile(ENV_PATH):
         with open(ENV_PATH, "r", encoding="utf-8") as fh:
             text = fh.read()
-
-    code = _read_env_value(text, "APP_PASSWORD")
-    if not code and "APP_PASSWORD=" in text:
-        # First run: generate a code and persist it, so the next start prints the same one.
-        alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-        code = "".join(secrets.choice(alphabet) for _ in range(6))
-        lines = text.splitlines()
-        replaced = False
-        for i, line in enumerate(lines):
-            if line.strip().startswith("APP_PASSWORD="):
-                lines[i] = f"APP_PASSWORD={code}"
-                replaced = True
-        if not replaced:
-            lines.append(f"APP_PASSWORD={code}")
-        with open(ENV_PATH, "w", encoding="utf-8") as fh:
-            fh.write("\n".join(lines) + "\n")
-        created = (created + "; generated access code").strip("; ")
-
     mock = _read_env_value(text, "MOCK_MODE") or "true"
-    return code, mock, created
+    return mock, created
 
 
 def pick_port(start: int = 8000, end: int = 8020) -> int:
@@ -109,7 +89,7 @@ def main() -> int:
     except Exception:
         pass
 
-    code, mock, note = ensure_env()
+    mock, note = ensure_env()
 
     # Make sure the app sees the .env values as real environment variables.
     if os.path.isfile(ENV_PATH):
@@ -135,12 +115,9 @@ def main() -> int:
     print(f"  PRAES  ·  M&A-screening")
     print(f"  {rule}")
     print(f"  Open         {url}{'   (port 8000 was busy)' if port != 8000 else ''}")
-    if code:
-        print(f"  Access code  {code}        (stored in .env; edit APP_PASSWORD to change)")
-    else:
-        print("  Access code  off          (APP_PASSWORD is empty in .env)")
-    tier_line = "mock mode — zero API keys needed" if mock.lower() in ("1", "true", "yes", "on") else "LIVE models — see .env"
+    tier_line = "local mock data — zero API keys needed" if mock.lower() in ("1", "true", "yes", "on") else "live public data — see .env"
     print(f"  Mode         {tier_line}")
+    print("  Features     free dossier + weekly sector screening, no login")
     if note:
         print(f"  Setup        {note}")
     print(f"  Stop         Ctrl+C    (keep this window open while you use the app)")
