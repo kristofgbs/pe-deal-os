@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowUpRight, FileText, X } from "lucide-react";
-import { navigate, publicApi, spaClick } from "./publicApi";
+import { publicApi, spaClick } from "./publicApi";
 import { makeT } from "./i18n";
 import type { Lang, PublicConfig } from "./publicTypes";
 import { PageShell } from "./SiteChrome";
 import AccessCards from "./components/AccessCards";
-import CustomInquiry from "./components/CustomInquiry";
 import ReportCheckoutModal from "./ReportCheckoutModal";
 import { RadarForm } from "./RadarForm";
 
@@ -22,12 +21,6 @@ export default function AccessPage({ lang, setLang }: Props) {
 
   useEffect(() => {
     publicApi.config().then(setConfig).catch(() => undefined);
-  }, []);
-
-  useEffect(() => {
-    if (window.location.hash === "#maatwerk") {
-      window.setTimeout(() => document.getElementById("maatwerk")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
-    }
   }, []);
 
   useEffect(() => {
@@ -66,20 +59,6 @@ export default function AccessPage({ lang, setLang }: Props) {
       <section className="section">
         <div className="site-container">
           <AccessCards t={t} onOpenReport={() => setReportModal({ open: true, number: "" })} onOpenRadar={() => setRadarOpen(true)} />
-          <div className="access-foot">
-            <p>{t("pricing.customNote")}</p>
-            <a
-              className="access-foot-link"
-              href="/toegang#maatwerk"
-              onClick={(e) => {
-                e.preventDefault();
-                navigate("/toegang#maatwerk");
-                window.setTimeout(() => document.getElementById("maatwerk")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
-              }}
-            >
-              {t("pricing.customCta")} <ArrowUpRight size={15} />
-            </a>
-          </div>
         </div>
       </section>
 
@@ -99,8 +78,6 @@ export default function AccessPage({ lang, setLang }: Props) {
           </div>
         </div>
       </section>
-
-      <CustomInquiry lang={lang} t={t} />
 
       <section className="section site-cta">
         <div className="site-container site-cta-inner">

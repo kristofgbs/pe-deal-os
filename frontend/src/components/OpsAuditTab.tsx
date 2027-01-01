@@ -51,7 +51,7 @@ function summariseDetails(raw: string): string {
 
 const RUN_STATUS_STYLE: Record<string, { bg: string; color: string }> = {
   success: { bg: "#e7efea", color: "#23533f" },
-  failed_permanent: { bg: "#f4e9e7", color: "#8a1c24" },
+  failed_permanent: { bg: "#f3e6e3", color: "#7a1a21" },
   retrying: { bg: "#f3ecdd", color: "#7a571a" },
   running: { bg: "#e9eef1", color: "#2f4f63" },
 };

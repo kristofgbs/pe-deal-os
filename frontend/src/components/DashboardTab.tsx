@@ -52,11 +52,11 @@ const STAGE_LABEL: Record<DealStage, string> = {
 };
 const STAGE_COLOR: Record<DealStage, string> = {
   sourced: "#c9c4b8",
-  screened: "#8c8981",
-  dd: "#8a1c24",
-  ic: "#0e0f10",
+  screened: "#858075",
+  dd: "#7a1a21",
+  ic: "#0c0e10",
   portfolio: "#23533f",
-  passed: "#d8d4ca",
+  passed: "#d9d4c8",
 };
 const DD_FIELDS: { key: string; label: string }[] = [
   { key: "revenue_concentration", label: "Revenue concentration" },

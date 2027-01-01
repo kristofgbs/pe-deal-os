@@ -685,18 +685,18 @@ def _build_pdf_reportlab(payload: Dict[str, Any]) -> bytes:
         # Praes mark: bone field, geometric P, oxblood seal square
         bx, by, bs = 16 * mm, h - 37, 18.0
         u = bs / 64.0
-        canvas.setFillColor(colors.HexColor("#F6F4EF"))
+        canvas.setFillColor(colors.HexColor("#F4EFE4"))
         canvas.rect(bx, by, bs, bs, stroke=0, fill=1)
         canvas.setFillColor(ink)
         for rx, ry, rw, rh in ((12, 12, 9, 41), (21, 12, 17, 9), (29, 21, 9, 17), (21, 29, 17, 9)):
             canvas.rect(bx + rx * u, by + (64 - ry - rh) * u, rw * u, rh * u, stroke=0, fill=1)
         canvas.setFillColor(brass)
         canvas.rect(bx + 43 * u, by + 43 * u, 9 * u, 9 * u, stroke=0, fill=1)
-        canvas.setFillColor(colors.HexColor("#F6F4EF"))
+        canvas.setFillColor(colors.HexColor("#F4EFE4"))
         canvas.setFont("Helvetica-Bold", 13)
         canvas.drawString(bx + bs + 8, h - 32.5, "Praes")
         canvas.setFont("Helvetica", 7)
-        canvas.setFillColor(colors.HexColor("#B8B2A5"))
+        canvas.setFillColor(colors.HexColor("#B9B2A4"))
         canvas.drawRightString(w - 16 * mm, h - 31, f"{T['eyebrow']}  ·  {esc(company.get('formatted_number') or '')}")
         # footer
         canvas.setStrokeColor(line)
@@ -734,15 +734,15 @@ def _build_pdf_reportlab(payload: Dict[str, Any]) -> bytes:
     # score banner
     band_txt = _band_label(score.get("band", ""), lang)
     score_left = Paragraph(
-        f'<font name="Helvetica-Bold" size="26" color="#F6F4EF">{score.get("total")}</font>'
-        f'<font name="Helvetica" size="9" color="#B8B2A5"> /100</font><br/>'
-        f'<font name="Helvetica-Bold" size="7" color="#B8B2A5">{esc(T["score"]).upper()}</font>',
+        f'<font name="Helvetica-Bold" size="26" color="#F4EFE4">{score.get("total")}</font>'
+        f'<font name="Helvetica" size="9" color="#B9B2A4"> /100</font><br/>'
+        f'<font name="Helvetica-Bold" size="7" color="#B9B2A4">{esc(T["score"]).upper()}</font>',
         ParagraphStyle("sl", parent=body, leading=30, alignment=1),
     )
     score_right = Paragraph(
-        f'<font name="Helvetica-Bold" size="12.5" color="#0E0F10">{esc(payload.get("verdict_label") or "")}</font><br/>'
-        f'<font name="Helvetica" size="8" color="#64625C">{esc(band_txt)} · {esc(T["mock_note"]) if payload.get("mock_mode") else esc(source_label(company.get("data_source")))}</font><br/>'
-        f'<font name="Helvetica" size="7" color="#64625C">{esc(T["generated"])} {esc(_fmt_date(payload.get("generated_at")))} · Order {esc(payload.get("order_id"))}</font>',
+        f'<font name="Helvetica-Bold" size="12.5" color="#0C0E10">{esc(payload.get("verdict_label") or "")}</font><br/>'
+        f'<font name="Helvetica" size="8" color="#5F5B53">{esc(band_txt)} · {esc(T["mock_note"]) if payload.get("mock_mode") else esc(source_label(company.get("data_source")))}</font><br/>'
+        f'<font name="Helvetica" size="7" color="#5F5B53">{esc(T["generated"])} {esc(_fmt_date(payload.get("generated_at")))} · Order {esc(payload.get("order_id"))}</font>',
         ParagraphStyle("sr", parent=body, leading=16),
     )
     banner = Table([[score_left, score_right]], colWidths=[content_width * 0.2, content_width * 0.8])
@@ -805,7 +805,7 @@ def _build_pdf_reportlab(payload: Dict[str, Any]) -> bytes:
         ]
         for ri in range(1, n):
             if ri % 2 == 0:
-                style.append(("BACKGROUND", (0, ri), (-1, ri), colors.HexColor("#F7F3EC")))
+                style.append(("BACKGROUND", (0, ri), (-1, ri), colors.HexColor("#F2EEE4")))
         tbl.setStyle(TableStyle(style))
         tbl.hAlign = "LEFT"
         story.append(tbl)
@@ -867,13 +867,13 @@ def _build_pdf_reportlab(payload: Dict[str, Any]) -> bytes:
         story.append(Paragraph(T["no_flags"], body))
     else:
         sev_col = {"high": red, "medium": amber, "low": muted}
-        sev_bg = {"high": colors.HexColor("#F4E9E7"), "medium": colors.HexColor("#F3ECDD"), "low": colors.HexColor("#E9EEF1")}
+        sev_bg = {"high": colors.HexColor("#F3E6E3"), "medium": colors.HexColor("#F3ECDD"), "low": colors.HexColor("#E9EEF1")}
         f_rows = []
         for f in flags:
             sev = f.get("severity", "low")
             f_rows.append([
                 Paragraph(f"<b>{esc(SEVERITY_LABEL[lang].get(sev, sev).upper())}</b>", ParagraphStyle("sv", parent=cell, textColor=sev_col.get(sev, muted), fontSize=6.6)),
-                Paragraph(f"<b>{esc(f.get('title'))}</b><br/><font color='#64625C' size='7'>{esc(f.get('evidence'))}</font>", cell),
+                Paragraph(f"<b>{esc(f.get('title'))}</b><br/><font color='#5F5B53' size='7'>{esc(f.get('evidence'))}</font>", cell),
             ])
         f_tbl = Table(f_rows, colWidths=[content_width * 0.11, content_width * 0.89])
         f_style = [
@@ -898,7 +898,7 @@ def _build_pdf_reportlab(payload: Dict[str, Any]) -> bytes:
     rt = Table([[Paragraph(f"<b>{esc(T['redteam'].upper())}</b><br/><br/>{esc(llm.get('red_team_critique') or '')}", body)]], colWidths=[content_width])
     rt.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, -1), red_bg),
-        ("BOX", (0, 0), (-1, -1), 0.6, colors.HexColor("#DDC0BC")),
+        ("BOX", (0, 0), (-1, -1), 0.6, colors.HexColor("#DDC5BF")),
         ("LINEBEFORE", (0, 0), (0, 0), 3, red),
         ("LEFTPADDING", (0, 0), (-1, -1), 10), ("RIGHTPADDING", (0, 0), (-1, -1), 10),
         ("TOPPADDING", (0, 0), (-1, -1), 8), ("BOTTOMPADDING", (0, 0), (-1, -1), 9),
@@ -981,23 +981,23 @@ def _build_pdf_weasyprint(payload: Dict[str, Any]) -> bytes:
     val_html = "".join(f"<li>{e(x)}</li>" for x in (llm.get("valuation_discussion_points") or []))
     html = f"""<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><style>
       @page {{ size: A4; margin: 22mm 16mm 18mm 16mm; }}
-      body {{ font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #141618; font-size: 9.5pt; line-height: 1.5; }}
+      body {{ font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #131517; font-size: 9.5pt; line-height: 1.5; }}
       h1 {{ font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; letter-spacing: -0.035em; font-size: 18pt; margin: 0 0 2mm; }}
-      h2 {{ font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; letter-spacing: -0.025em; font-size: 11.5pt; margin: 5mm 0 2mm; border-bottom: 0.4pt solid #D8D4CA; padding-bottom: 1mm; }}
-      .eyebrow {{ color: #8A1C24; font-size: 7pt; letter-spacing: .14em; text-transform: uppercase; font-weight: bold; }}
-      .meta, .small {{ color: #64625C; font-size: 8pt; }}
-      .banner {{ display: flex; background: #F4F2EC; border: 0.5pt solid #D8D4CA; margin: 4mm 0; }}
-      .score {{ background: #0E0F10; color: #F6F4EF; padding: 4mm 6mm; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: bold; letter-spacing: -0.035em; font-size: 21pt; }}
-      .score small {{ color: #B8B2A5; font-family: Helvetica, Arial, sans-serif; font-weight: normal; letter-spacing: 0; font-size: 8pt; }}
+      h2 {{ font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: 700; letter-spacing: -0.025em; font-size: 11.5pt; margin: 5mm 0 2mm; border-bottom: 0.4pt solid #D9D4C8; padding-bottom: 1mm; }}
+      .eyebrow {{ color: #7A1A21; font-size: 7pt; letter-spacing: .14em; text-transform: uppercase; font-weight: bold; }}
+      .meta, .small {{ color: #5F5B53; font-size: 8pt; }}
+      .banner {{ display: flex; background: #EFEBE2; border: 0.5pt solid #D9D4C8; margin: 4mm 0; }}
+      .score {{ background: #0C0E10; color: #F4EFE4; padding: 4mm 6mm; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: bold; letter-spacing: -0.035em; font-size: 21pt; }}
+      .score small {{ color: #B9B2A4; font-family: Helvetica, Arial, sans-serif; font-weight: normal; letter-spacing: 0; font-size: 8pt; }}
       .banner .txt {{ padding: 3mm 5mm; }}
       .banner .txt b {{ font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight: bold; letter-spacing: -0.02em; font-size: 12pt; }}
       table {{ width: 100%; border-collapse: collapse; margin: 2mm 0 3mm; }}
-      th {{ background: #0E0F10; color: #fff; text-align: left; padding: 1.5mm 2mm; font-size: 7.5pt; }}
-      td {{ padding: 1.4mm 2mm; border-bottom: 0.35pt solid #D8D4CA; font-size: 8.5pt; }}
-      .redteam {{ background: #F4E9E7; border-left: 1.2mm solid #8A1C24; padding: 3mm 4mm; margin-top: 3mm; }}
+      th {{ background: #0C0E10; color: #fff; text-align: left; padding: 1.5mm 2mm; font-size: 7.5pt; }}
+      td {{ padding: 1.4mm 2mm; border-bottom: 0.35pt solid #D9D4C8; font-size: 8.5pt; }}
+      .redteam {{ background: #F3E6E3; border-left: 1.2mm solid #7A1A21; padding: 3mm 4mm; margin-top: 3mm; }}
       .redteam b {{ font-size: 7.5pt; letter-spacing: .1em; }}
       ul, ol {{ margin: 1mm 0 2mm 5mm; padding: 0; }} li {{ margin: 0.7mm 0; }}
-      .disc {{ color: #64625C; font-size: 7.2pt; margin-top: 6mm; border-top: 0.4pt solid #D8D4CA; padding-top: 2mm; }}
+      .disc {{ color: #5F5B53; font-size: 7.2pt; margin-top: 6mm; border-top: 0.4pt solid #D9D4C8; padding-top: 2mm; }}
     </style></head><body>
       <div class="eyebrow">{e(T['eyebrow'])}</div>
       <h1>{e(company.get('name'))}</h1>

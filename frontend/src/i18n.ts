@@ -1,21 +1,30 @@
 import type { Lang } from "./publicTypes";
 
 const NL: Record<string, string> = {
+  "common.na": "N.v.t.",
   "nav.how": "Werkwijze",
   "nav.why": "Waarom gratis",
   "nav.pricing": "Toegang",
   "nav.radar": "Sector Intelligence",
   "nav.workspace": "Portaal",
+  "nav.screen": "Screenen",
+  "nav.start": "Start screening",
   "nav.langLabel": "Taal",
 
   "hero.eyebrow": "Openbare KBO/BCE- en NBB-cijfers · Volledig gratis",
-  "hero.title": "Weet binnen tien seconden of een Belgisch bedrijf een overnamedoelwit is.",
+  "hero.title": "Overnamedoelwitten, gratis gescreend.",
+  "hero.titleLead": "Overnamedoelwitten,",
+  "hero.titleAccent": "gratis gescreend.",
   "hero.lead":
-    "Voer een ondernemingsnummer in. Je krijgt meteen een gratis preview met omzet, winst, eigen vermogen, een Acquisition Fit Score en de eerste rode vlag. Het volledige IC-dossier open je gratis, zonder account of betaling.",
+    "Voer een ondernemingsnummer in. Praes zet openbare KBO- en NBB-neerleggingen in seconden om in een volledig overnamedossier — gratis, zonder account.",
   "hero.inputLabel": "Ondernemingsnummer (KBO/BCE)",
   "hero.placeholder": "0403.170.701",
-  "hero.cta": "Bekijk gratis preview",
-  "hero.loading": "Bezig met ophalen…",
+  "hero.cta": "Genereer gratis dossier",
+  "hero.loading": "Dossier opstellen…",
+  "hero.progressTitle": "Dossier wordt opgesteld",
+  "hero.progress1": "Openbare KBO/BCE- en NBB-cijfers ophalen",
+  "hero.progress2": "Acquisition Fit Score en rode vlaggen berekenen",
+  "hero.progress3": "IC-dossier, these en red-team samenstellen",
   "hero.samples": "Probeer een voorbeeld",
   "hero.samplesNote": "Voorbeelden uit demo-data",
   "hero.trust1": "Enkel openbare bronnen",
@@ -23,51 +32,16 @@ const NL: Record<string, string> = {
   "hero.trust3": "Geen account nodig",
   "hero.trust4": "Volledig gratis",
 
-  "preview.eyebrow": "Gratis preview",
-  "preview.score": "Acquisition Fit Score",
-  "preview.band.strong": "Sterk profiel",
-  "preview.band.moderate": "Gemiddeld profiel",
-  "preview.band.weak": "Zwak profiel",
-  "preview.newSearch": "Ander bedrijf zoeken",
-  "preview.demoNote": "Demodata — gesimuleerde bedrijfsfiche voor demonstratie.",
-  "preview.disclaimer": "Analytische briefing op basis van openbare jaarrekeningen. Geen beleggingsadvies.",
-  "preview.year": "Boekjaar",
-  "preview.turnover": "Omzet",
-  "preview.netIncome": "Nettoresultaat",
-  "preview.equity": "Eigen vermogen",
-  "preview.netMargin": "Nettomarge",
-  "preview.employees": "Personeel (VTE)",
-  "preview.filingDate": "Neerlegging",
-  "preview.filingModel": "Schema",
-  "preview.na": "N.v.t.",
-  "preview.flagTitle": "Eerste vastgesteld signaal",
-  "preview.flagNone": "Geen rode vlaggen vastgesteld op basis van de beschikbare cijfers.",
-  "preview.flagMore": "Nog {n} signaal/signalen in het volledige dossier",
-  "preview.lockedEyebrow": "In het volledige dossier",
-  "preview.lockedTitle": "Het volledige IC-dossier",
-  "preview.lockedText":
-    "Acquisition Fit Score met onderbouwing per criterium, drie jaar financiële analyse, alle rode vlaggen, IC one-pager, red-team-kritiek, due-diligence-vragen en PDF- en Excel-export.",
-  "preview.unlockCta": "Open het volledige dossier — gratis",
-  "preview.freeBadge": "Gratis",
-  "preview.moreInfo": "Bekijk wat je krijgt",
 
-  "locked.ic.title": "IC one-pager & investeringsthese",
-  "locked.ic.desc": "Samenvatting, these, financiële duiding en waarderingspunten.",
-  "locked.redteam.title": "Red-team-kritiek",
-  "locked.redteam.desc": "Waar het optimistische verhaal misloopt.",
-  "locked.dd.title": "Due-diligence-checklist",
-  "locked.dd.desc": "Gerichte vragen en verificatiepunten per signaal.",
-  "locked.data.title": "Volledige cijfers & score",
-  "locked.data.desc": "Drie boekjaren, score-opbouw, alle rode vlaggen, Excel en PDF.",
 
   "how.eyebrow": "Werkwijze",
   "how.title": "Drie stappen van nummer tot investeringsbeslissing.",
   "how.step1Title": "Zoek op KBO-nummer",
   "how.step1Text": "Voer het ondernemingsnummer in. Wij halen de openbare fiche en de laatst neergelegde jaarrekening op.",
-  "how.step2Title": "Bekijk de gratis preview",
-  "how.step2Text": "Je ziet direct de kerncijfers, de Acquisition Fit Score en het eerste vastgestelde signaal. Geen account, geen betaling.",
-  "how.step3Title": "Open het dossier of start de screening",
-  "how.step3Text": "Open het volledige IC-dossier voor één bedrijf, of laat ons wekelijks nieuwe kandidaten in jouw sector screenen. Alles is gratis.",
+  "how.step2Title": "Ontvang het volledige dossier",
+  "how.step2Text": "Je krijgt meteen de Acquisition Fit Score, de kerncijfers, alle rode vlaggen, de IC one-pager, red-team-kritiek en due-diligence-vragen. Geen account, geen betaling.",
+  "how.step3Title": "Exporteer of start de screening",
+  "how.step3Text": "Download het dossier als PDF en Excel, of laat ons wekelijks nieuwe kandidaten in jouw sector screenen. Alles is gratis.",
 
   "why.eyebrow": "Waarom gratis",
   "why.title": "Gratis, omdat ik dit wilde bouwen.",
@@ -100,7 +74,7 @@ const NL: Record<string, string> = {
   "pricing.card1.f4": "IC one-pager, investeringsthese en red-team-kritiek",
   "pricing.card1.f5": "Due-diligence-vragen en checklist",
   "pricing.card1.f6": "PDF en Excel (5 tabbladen) om te downloaden",
-  "pricing.card1.cta": "Open IC-dossier",
+  "pricing.card1.cta": "Genereer gratis dossier",
   "pricing.card2.tag": "Elke week",
   "pricing.card2.name": "Wekelijkse Sector Screening",
   "pricing.card2.desc": "Nieuwe kandidaten in jouw sector en regio, direct op de pagina en optioneel per e-mail.",
@@ -111,23 +85,15 @@ const NL: Record<string, string> = {
   "pricing.card2.f5": "Al gescande bedrijven worden niet herhaald",
   "pricing.card2.f6": "Geen account nodig",
   "pricing.card2.cta": "Start gratis screening",
-  "pricing.card3.name": "Maatwerk Screening",
-  "pricing.card3.desc": "Voor PE-funds en family offices met eigen zoekcriteria.",
-  "pricing.card3.f1": "Criteria op maat: NACE, regio, omzet, winst, groei, balans",
-  "pricing.card3.f2": "Persoonlijke afstemming binnen één werkdag",
-  "pricing.card3.f3": "Eigen shortlist en wekelijkse opvolging",
-  "pricing.card3.f4": "Rechtstreeks contact met de analist",
-  "pricing.customNote": "Maatwerk nodig voor een fund of familieholding?",
-  "pricing.customCta": "Bespreek maatwerk",
 
   "modal.close": "Sluiten",
   "modal.back": "Terug",
   "modal.report.eyebrow": "IC-dossier · Gratis",
-  "modal.report.title": "Open het volledige dossier",
-  "modal.report.desc": "Vul het ondernemingsnummer in. Het dossier wordt meteen aangemaakt — gratis, zonder account, betaling of e-mailadres.",
+  "modal.report.title": "Genereer een gratis dossier",
+  "modal.report.desc": "Vul het ondernemingsnummer in. Het volledige IC-dossier wordt meteen aangemaakt — gratis, zonder account, betaling of e-mailadres.",
   "modal.report.number": "Ondernemingsnummer",
   "modal.report.numberPh": "0403.170.701",
-  "modal.report.submit": "Open gratis dossier",
+  "modal.report.submit": "Genereer dossier",
   "modal.report.preparing": "Dossier wordt aangemaakt…",
   "modal.report.secure": "Gratis · geen account · geen betaling",
   "modal.report.vat": "",
@@ -186,20 +152,6 @@ const NL: Record<string, string> = {
   "radar.results.colFlags": "Rode vlaggen",
   "radar.results.colNumber": "Nummer",
 
-  "custom.eyebrow": "Maatwerk Screening",
-  "custom.title": "Jouw zoekcriteria, wekelijks gescand.",
-  "custom.desc": "Beschrijf in eigen woorden welke Belgische bedrijven je zoekt. We nemen binnen één werkdag contact op om de screening af te stemmen.",
-  "custom.name": "Naam",
-  "custom.namePh": "Voor- en achternaam",
-  "custom.firm": "Bedrijf of fonds (optioneel)",
-  "custom.firmPh": "Bijv. Voorbeeld Capital",
-  "custom.email": "E-mailadres",
-  "custom.emailPh": "jij@voorbeeld.be",
-  "custom.criteria": "Zoekcriteria",
-  "custom.criteriaPh": "Bijv. HVAC- en onderhoudsbedrijven in Vlaanderen, omzet boven €5 miljoen, winstgevend, minstens 10 jaar actief.",
-  "custom.cta": "Vraag maatwerk aan",
-  "custom.sending": "Verzenden…",
-  "custom.note": "Gratis. Geen verplichting tot afname.",
 
   "footer.tagline": "M&A-screening",
   "footer.disclaimer":
@@ -236,6 +188,11 @@ const NL: Record<string, string> = {
   "sample.flagText": "De grootste klant staat in voor 38% van de omzet.",
   "sample.note": "Illustratieve weergave van een dossier.",
 
+  "home.workspace.eyebrow": "Werkruimte",
+  "home.workspace.title": "Je werkruimte, meteen op de homepage.",
+  "home.workspace.lead": "Pipeline, chat, approvals en audit — dezelfde software als het portaal, zonder aparte laag.",
+  "home.workspace.link": "Open portaal",
+
   "home.overview.eyebrow": "Overzicht",
   "home.overview.title": "Eén systeem voor de hele deal.",
   "home.overview.lead": "Van KBO-nummer tot IC-dossier en wekelijkse screening. Kies hieronder waar je begint.",
@@ -268,7 +225,7 @@ const NL: Record<string, string> = {
   "howPage.title": "Van ondernemingsnummer tot investeringsbeslissing.",
   "howPage.lead": "Praes vertaalt openbare Belgische jaarrekeningen naar een scherp IC-dossier dat je in seconden leest en in enkele minuten kan verdedigen.",
   "howPage.step1Detail": "We valideren het nummer (mod 97) en halen de openbare fiche uit KBO/BCE en de laatst neergelegde jaarrekening uit NBB op.",
-  "howPage.step2Detail": "Je ziet omzet, winst, eigen vermogen, de Acquisition Fit Score en het eerste signaal. Volledig keyless, op openbare data.",
+  "howPage.step2Detail": "Je krijgt meteen het volledige IC-dossier: Acquisition Fit Score, drie boekjaren, alle rode vlaggen en red-team-kritiek. Volledig keyless, op openbare data.",
   "howPage.step3Detail": "Open het volledige dossier als PDF en Excel, of laat je sector wekelijks screenen. Geen account, geen betaling.",
   "howPage.dossier.eyebrow": "In het dossier",
   "howPage.dossier.title": "Wat je precies krijgt.",
@@ -352,21 +309,30 @@ const NL: Record<string, string> = {
 };
 
 const EN: Record<string, string> = {
+  "common.na": "N/A",
   "nav.how": "How it works",
   "nav.why": "Why free",
   "nav.pricing": "Access",
   "nav.radar": "Sector Intelligence",
   "nav.workspace": "Workspace",
+  "nav.screen": "Screen",
+  "nav.start": "Start screening",
   "nav.langLabel": "Language",
 
   "hero.eyebrow": "Public KBO/BCE and NBB filings · Completely free",
-  "hero.title": "Know in ten seconds whether a Belgian company is an acquisition target.",
+  "hero.title": "Acquisition targets, screened for free.",
+  "hero.titleLead": "Acquisition targets,",
+  "hero.titleAccent": "screened for free.",
   "hero.lead":
-    "Enter an enterprise number. You immediately get a free preview with turnover, profit, equity, an Acquisition Fit Score and the first red flag. Open the full IC dossier for free, with no account or payment.",
+    "Enter an enterprise number. Praes turns public KBO and NBB filings into a complete acquisition dossier in seconds — free, no account.",
   "hero.inputLabel": "Enterprise number (KBO/BCE)",
   "hero.placeholder": "0403.170.701",
-  "hero.cta": "Get free preview",
-  "hero.loading": "Fetching…",
+  "hero.cta": "Generate free dossier",
+  "hero.loading": "Building dossier…",
+  "hero.progressTitle": "Building your dossier",
+  "hero.progress1": "Retrieving public KBO/BCE and NBB filings",
+  "hero.progress2": "Scoring acquisition fit and red flags",
+  "hero.progress3": "Writing the IC dossier, thesis and red-team critique",
   "hero.samples": "Try a sample",
   "hero.samplesNote": "Samples from demo data",
   "hero.trust1": "Public sources only",
@@ -374,51 +340,16 @@ const EN: Record<string, string> = {
   "hero.trust3": "No account needed",
   "hero.trust4": "Completely free",
 
-  "preview.eyebrow": "Free preview",
-  "preview.score": "Acquisition Fit Score",
-  "preview.band.strong": "Strong profile",
-  "preview.band.moderate": "Moderate profile",
-  "preview.band.weak": "Weak profile",
-  "preview.newSearch": "Search another company",
-  "preview.demoNote": "Demo data — simulated company record for demonstration.",
-  "preview.disclaimer": "Analytical briefing based on public annual accounts. Not investment advice.",
-  "preview.year": "Financial year",
-  "preview.turnover": "Turnover",
-  "preview.netIncome": "Net result",
-  "preview.equity": "Equity",
-  "preview.netMargin": "Net margin",
-  "preview.employees": "Employees (FTE)",
-  "preview.filingDate": "Filed",
-  "preview.filingModel": "Schema",
-  "preview.na": "N/A",
-  "preview.flagTitle": "First detected signal",
-  "preview.flagNone": "No red flags detected based on the available figures.",
-  "preview.flagMore": "{n} more signal(s) in the full dossier",
-  "preview.lockedEyebrow": "In the full dossier",
-  "preview.lockedTitle": "The full IC dossier",
-  "preview.lockedText":
-    "Acquisition Fit Score with criterion-by-criterion substantiation, three-year financial analysis, all red flags, IC one-pager, red-team critique, due diligence questions and PDF and Excel export.",
-  "preview.unlockCta": "Open the full dossier — free",
-  "preview.freeBadge": "Free",
-  "preview.moreInfo": "See what you get",
 
-  "locked.ic.title": "IC one-pager & investment thesis",
-  "locked.ic.desc": "Summary, thesis, financial commentary and valuation points.",
-  "locked.redteam.title": "Red-team critique",
-  "locked.redteam.desc": "Where the optimistic story breaks down.",
-  "locked.dd.title": "Due diligence checklist",
-  "locked.dd.desc": "Targeted questions and verification points per signal.",
-  "locked.data.title": "Full figures & score",
-  "locked.data.desc": "Three financial years, score breakdown, all red flags, Excel and PDF.",
 
   "how.eyebrow": "How it works",
   "how.title": "Three steps from number to investment decision.",
   "how.step1Title": "Search by KBO number",
   "how.step1Text": "Enter the enterprise number. We retrieve the public record and the latest filed annual accounts.",
-  "how.step2Title": "Read the free preview",
-  "how.step2Text": "You immediately see headline figures, the Acquisition Fit Score and the first detected signal. No account, no payment.",
-  "how.step3Title": "Open the dossier or start screening",
-  "how.step3Text": "Open the full IC dossier for one company, or let us screen new candidates in your sector every week. Everything is free.",
+  "how.step2Title": "Receive the full dossier",
+  "how.step2Text": "You immediately get the Acquisition Fit Score, headline figures, all red flags, the IC one-pager, red-team critique and due diligence questions. No account, no payment.",
+  "how.step3Title": "Export or start screening",
+  "how.step3Text": "Download the dossier as PDF and Excel, or let us screen new candidates in your sector every week. Everything is free.",
 
   "why.eyebrow": "Why it's free",
   "why.title": "Free, because I wanted to build it.",
@@ -451,7 +382,7 @@ const EN: Record<string, string> = {
   "pricing.card1.f4": "IC one-pager, investment thesis and red-team critique",
   "pricing.card1.f5": "Due diligence questions and checklist",
   "pricing.card1.f6": "PDF and Excel (5 tabs) to download",
-  "pricing.card1.cta": "Open IC dossier",
+  "pricing.card1.cta": "Generate free dossier",
   "pricing.card2.tag": "Every week",
   "pricing.card2.name": "Weekly Sector Screening",
   "pricing.card2.desc": "New candidates in your sector and region, right on the page and optionally by email.",
@@ -462,23 +393,15 @@ const EN: Record<string, string> = {
   "pricing.card2.f5": "Companies already screened are never repeated",
   "pricing.card2.f6": "No account needed",
   "pricing.card2.cta": "Start free screening",
-  "pricing.card3.name": "Custom Screening",
-  "pricing.card3.desc": "For PE funds and family offices with their own search criteria.",
-  "pricing.card3.f1": "Custom criteria: NACE, region, turnover, profit, growth, balance sheet",
-  "pricing.card3.f2": "Personal alignment within one business day",
-  "pricing.card3.f3": "Your own shortlist and weekly follow-up",
-  "pricing.card3.f4": "Direct contact with the analyst",
-  "pricing.customNote": "Need something tailored for a fund or family office?",
-  "pricing.customCta": "Discuss custom screening",
 
   "modal.close": "Close",
   "modal.back": "Back",
   "modal.report.eyebrow": "IC dossier · Free",
-  "modal.report.title": "Open the full dossier",
-  "modal.report.desc": "Enter the enterprise number. The dossier is generated immediately — free, with no account, payment or email address.",
+  "modal.report.title": "Generate a free dossier",
+  "modal.report.desc": "Enter the enterprise number. The full IC dossier is generated immediately — free, with no account, payment or email address.",
   "modal.report.number": "Enterprise number",
   "modal.report.numberPh": "0403.170.701",
-  "modal.report.submit": "Open free dossier",
+  "modal.report.submit": "Generate dossier",
   "modal.report.preparing": "Generating dossier…",
   "modal.report.secure": "Free · no account · no payment",
   "modal.report.vat": "",
@@ -537,20 +460,6 @@ const EN: Record<string, string> = {
   "radar.results.colFlags": "Red flags",
   "radar.results.colNumber": "Number",
 
-  "custom.eyebrow": "Custom Screening",
-  "custom.title": "Your search criteria, scanned weekly.",
-  "custom.desc": "Describe in your own words which Belgian companies you are looking for. We contact you within one business day to align the screening.",
-  "custom.name": "Name",
-  "custom.namePh": "First and last name",
-  "custom.firm": "Company or fund (optional)",
-  "custom.firmPh": "E.g. Example Capital",
-  "custom.email": "Email address",
-  "custom.emailPh": "you@example.be",
-  "custom.criteria": "Search criteria",
-  "custom.criteriaPh": "E.g. HVAC and maintenance companies in Flanders, turnover above €5 million, profitable, at least 10 years active.",
-  "custom.cta": "Request custom screening",
-  "custom.sending": "Sending…",
-  "custom.note": "Free. No obligation.",
 
   "footer.tagline": "Belgian M&A screening",
   "footer.disclaimer":
@@ -586,6 +495,11 @@ const EN: Record<string, string> = {
   "sample.flagText": "The largest customer accounts for 38% of turnover.",
   "sample.note": "Illustrative rendering of a dossier.",
 
+  "home.workspace.eyebrow": "Workspace",
+  "home.workspace.title": "Your workspace, right on the homepage.",
+  "home.workspace.lead": "Pipeline, chat, approvals and audit — the same software as the portal, with no separate layer.",
+  "home.workspace.link": "Open workspace",
+
   "home.overview.eyebrow": "Overview",
   "home.overview.title": "One system for the whole deal.",
   "home.overview.lead": "From KBO number to IC dossier and weekly screening. Pick where you start.",
@@ -618,7 +532,7 @@ const EN: Record<string, string> = {
   "howPage.title": "From enterprise number to investment decision.",
   "howPage.lead": "Praes turns public Belgian annual accounts into a sharp IC dossier you read in seconds and can defend in minutes.",
   "howPage.step1Detail": "We validate the number (mod 97) and retrieve the public record from KBO/BCE and the latest filed annual accounts from the NBB.",
-  "howPage.step2Detail": "You see turnover, profit, equity, the Acquisition Fit Score and the first signal. Fully keyless, on public data.",
+  "howPage.step2Detail": "You immediately receive the full IC dossier: Acquisition Fit Score, three financial years, all red flags and red-team critique. Fully keyless, on public data.",
   "howPage.step3Detail": "Open the full dossier as PDF and Excel, or have your sector screened weekly. No account, no payment.",
   "howPage.dossier.eyebrow": "Inside the dossier",
   "howPage.dossier.title": "What you actually get.",
@@ -746,7 +660,7 @@ export const MODEL_LABELS: Record<Lang, Record<string, string>> = {
 };
 
 export function formatEur(value: number | null | undefined, t: TFunc, opts: { decimals?: boolean } = {}): string {
-  if (value === null || value === undefined || Number.isNaN(value)) return t("preview.na");
+  if (value === null || value === undefined || Number.isNaN(value)) return t("common.na");
   const frac = opts.decimals ? 2 : 0;
   try {
     return new Intl.NumberFormat("nl-BE", {
@@ -761,7 +675,7 @@ export function formatEur(value: number | null | undefined, t: TFunc, opts: { de
 }
 
 export function formatNumber(value: number | null | undefined, t: TFunc, suffix = ""): string {
-  if (value === null || value === undefined || Number.isNaN(value)) return t("preview.na");
+  if (value === null || value === undefined || Number.isNaN(value)) return t("common.na");
   try {
     return new Intl.NumberFormat("nl-BE", { maximumFractionDigits: 1 }).format(value) + suffix;
   } catch {
@@ -770,7 +684,7 @@ export function formatNumber(value: number | null | undefined, t: TFunc, suffix 
 }
 
 export function formatPct(value: number | null | undefined, t: TFunc, signed = false): string {
-  if (value === null || value === undefined || Number.isNaN(value)) return t("preview.na");
+  if (value === null || value === undefined || Number.isNaN(value)) return t("common.na");
   const sign = signed && value > 0 ? "+" : "";
   try {
     return sign + new Intl.NumberFormat("nl-BE", { maximumFractionDigits: 1 }).format(value) + "%";
@@ -780,7 +694,7 @@ export function formatPct(value: number | null | undefined, t: TFunc, signed = f
 }
 
 export function formatDate(iso: string | null | undefined, t: TFunc): string {
-  if (!iso) return t("preview.na");
+  if (!iso) return t("common.na");
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return String(iso).slice(0, 10);
   try {

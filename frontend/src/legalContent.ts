@@ -25,7 +25,7 @@ export function privacyDoc(lang: Lang, legal: PublicLegal): LegalDoc {
   if (lang === "en") {
     return {
       title: "Privacy policy",
-      updated: "Last updated: 31 December 2026",
+      updated: "Last updated: 1 January 2027",
       intro:
         "Praes processes a minimum of personal data to deliver free public-filing analyses, IC dossiers and sector screening. We never sell personal data.",
       sections: [
@@ -40,7 +40,7 @@ export function privacyDoc(lang: Lang, legal: PublicLegal): LegalDoc {
           h: "2. Which data we process",
           p: [
             "Enterprise numbers and free-text search criteria you enter. These are public company identifiers, not personal data.",
-            "Optional e-mail address and company or fund name you provide when requesting a custom screening or choosing to receive a weekly digest. These are used only to deliver the service and handle your request.",
+            "Optional e-mail address you provide to receive a weekly digest. It is used only to send that digest.",
             "An anonymous, salted hash of your IP address and a date key, used solely to enforce daily rate limits. The raw IP address is not stored in that table.",
             "Technical logs relating to security and generation of reports.",
           ],
@@ -55,14 +55,14 @@ export function privacyDoc(lang: Lang, legal: PublicLegal): LegalDoc {
         {
           h: "4. Which sources we use",
           p: [
-            "The previews and dossiers are based on public data from the KBO/BCE (FPS Economy) and annual accounts filed with the National Bank of Belgium (NBB). We never publish non-public information and do not include personal details about directors beyond what is already in public filings.",
+            "The dossiers and screening results are based on public data from the KBO/BCE (FPS Economy) and annual accounts filed with the National Bank of Belgium (NBB). We never publish non-public information and do not include personal details about directors beyond what is already in public filings.",
           ],
         },
         {
           h: "5. How long we retain data",
           p: [
             "Rate-limit records are kept for the current and following day at most.",
-            "Report, screening and contact records are kept for as long as needed for the service.",
+            "Report, screening and digest records are kept for as long as needed for the service.",
             "Generated reports remain accessible through their secure link. You can ask us to delete a record earlier.",
           ],
         },
@@ -89,7 +89,7 @@ export function privacyDoc(lang: Lang, legal: PublicLegal): LegalDoc {
   }
   return {
     title: "Privacyverklaring",
-    updated: "Laatst bijgewerkt: 31 december 2026",
+    updated: "Laatst bijgewerkt: 1 januari 2027",
     intro:
       "Praes verwerkt zo weinig mogelijk persoonsgegevens om gratis analyses op basis van openbare jaarrekeningen, IC-dossiers en sector screening te leveren. We verkopen nooit persoonsgegevens.",
     sections: [
@@ -104,7 +104,7 @@ export function privacyDoc(lang: Lang, legal: PublicLegal): LegalDoc {
         h: "2. Welke gegevens we verwerken",
         p: [
           "Ondernemingsnummers en vrije zoekcriteria die je ingeeft. Dat zijn openbare ondernemingsidentificatoren, geen persoonsgegevens.",
-          "Optioneel e-mailadres en optionele naam van je bedrijf of fonds bij een maatwerkaanvraag of als je een wekelijkse digest wil ontvangen. Die gebruiken we enkel om de dienst te leveren en je aanvraag op te volgen.",
+          "Optioneel e-mailadres dat je opgeeft voor de wekelijkse digest. We gebruiken het enkel om die digest te versturen.",
           "Een anonieme, gesalte hash van je IP-adres met datum, enkel om daglimieten te handhaven. Het ruwe IP-adres wordt daarvoor niet bewaard.",
           "Technische logboeken over beveiliging en het aanmaken van rapporten.",
         ],
@@ -119,14 +119,14 @@ export function privacyDoc(lang: Lang, legal: PublicLegal): LegalDoc {
       {
         h: "4. Welke bronnen we gebruiken",
         p: [
-          "De previews en dossiers steunen op openbare gegevens van de KBO/BCE (FOD Economie) en neergelegde jaarrekeningen bij de Nationale Bank van België (NBB). We publiceren nooit niet-openbare informatie en nemen geen persoonsgegevens over bestuurders op verder dan wat al in openbare neerleggingen staat.",
+          "De dossiers en screeningen steunen op openbare gegevens van de KBO/BCE (FOD Economie) en neergelegde jaarrekeningen bij de Nationale Bank van België (NBB). We publiceren nooit niet-openbare informatie en nemen geen persoonsgegevens over bestuurders op verder dan wat al in openbare neerleggingen staat.",
         ],
       },
       {
         h: "5. Hoe lang we gegevens bewaren",
         p: [
           "Registraties voor daglimieten bewaren we hoogstens tot de dag erna.",
-          "Rapporten, screeningen en contactaanvragen bewaren we zolang nodig voor de dienst.",
+          "Rapporten, screeningen en digest-inschrijvingen bewaren we zolang nodig voor de dienst.",
           "Aangemaakte rapporten blijven bereikbaar via hun beveiligde link. Je kan ons vragen ze eerder te verwijderen.",
         ],
       },
@@ -158,9 +158,9 @@ export function termsDoc(lang: Lang, legal: PublicLegal): LegalDoc {
   if (lang === "en") {
     return {
       title: "Terms of service",
-      updated: "Last updated: 31 December 2026",
+      updated: "Last updated: 1 January 2027",
       intro:
-        "These terms govern the use of Praes: free previews, IC dossiers, weekly sector screening and custom screening. By using the service you accept these terms.",
+        "These terms govern the use of Praes: free IC dossiers and weekly sector screening. By using the service you accept these terms.",
       sections: [
         {
           h: "1. The service",
@@ -171,13 +171,13 @@ export function termsDoc(lang: Lang, legal: PublicLegal): LegalDoc {
         {
           h: "2. No investment, legal or tax advice",
           p: [
-            "The previews, dossiers and screening updates are informational and analytical. They are not investment, legal, tax or accounting advice, nor an offer or recommendation to buy, sell or value a company. Annual accounts are historical and may be incomplete, abbreviated or outdated. You remain responsible for your own due diligence and decisions.",
+            "The dossiers and screening updates are informational and analytical. They are not investment, legal, tax or accounting advice, nor an offer or recommendation to buy, sell or value a company. Annual accounts are historical and may be incomplete, abbreviated or outdated. You remain responsible for your own due diligence and decisions.",
           ],
         },
         {
           h: "3. Free access",
           p: [
-            "Previews, IC dossiers and weekly sector screening are provided free of charge. No account, payment or credit card is required.",
+            "IC dossiers and weekly sector screening are provided free of charge. No account, payment or credit card is required.",
             "We may adjust daily rate limits to keep the service available for everyone.",
           ],
         },
@@ -191,7 +191,7 @@ export function termsDoc(lang: Lang, legal: PublicLegal): LegalDoc {
         {
           h: "5. Acceptable use",
           p: [
-            "You may not scrape the service, resell previews or dossiers, circumvent daily limits, or use the service for unlawful purposes. We may block access in case of abuse.",
+            "You may not scrape the service, resell dossiers, circumvent daily limits, or use the service for unlawful purposes. We may block access in case of abuse.",
           ],
         },
         {
@@ -207,9 +207,9 @@ export function termsDoc(lang: Lang, legal: PublicLegal): LegalDoc {
   }
   return {
     title: "Algemene voorwaarden",
-    updated: "Laatst bijgewerkt: 31 december 2026",
+    updated: "Laatst bijgewerkt: 1 januari 2027",
     intro:
-      "Deze voorwaarden regelen het gebruik van Praes: gratis previews, IC-dossiers, wekelijkse sector screening en maatwerk screening. Door de dienst te gebruiken aanvaard je deze voorwaarden.",
+      "Deze voorwaarden regelen het gebruik van Praes: gratis IC-dossiers en wekelijkse sector screening. Door de dienst te gebruiken aanvaard je deze voorwaarden.",
     sections: [
       {
         h: "1. De dienst",
@@ -220,13 +220,13 @@ export function termsDoc(lang: Lang, legal: PublicLegal): LegalDoc {
       {
         h: "2. Geen beleggings-, juridisch of fiscaal advies",
         p: [
-          "Previews, dossiers en screening-updates zijn informatief en analytisch. Het zijn geen beleggings-, juridisch, fiscaal of boekhoudkundig advies, en evenmin een aanbod of aanbeveling om een onderneming te kopen, verkopen of waarderen. Jaarrekeningen zijn historisch en kunnen onvolledig, verkort of verouderd zijn. Je blijft zelf verantwoordelijk voor je due diligence en je beslissingen.",
+          "Dossiers en screening-updates zijn informatief en analytisch. Het zijn geen beleggings-, juridisch, fiscaal of boekhoudkundig advies, en evenmin een aanbod of aanbeveling om een onderneming te kopen, verkopen of waarderen. Jaarrekeningen zijn historisch en kunnen onvolledig, verkort of verouderd zijn. Je blijft zelf verantwoordelijk voor je due diligence en je beslissingen.",
         ],
       },
       {
         h: "3. Gratis toegang",
         p: [
-          "Previews, IC-dossiers en wekelijkse sector screening zijn gratis. Er is geen account, betaling of creditcard nodig.",
+          "IC-dossiers en wekelijkse sector screening zijn gratis. Er is geen account, betaling of creditcard nodig.",
           "We kunnen daglimieten aanpassen om de dienst voor iedereen beschikbaar te houden.",
         ],
       },
@@ -240,7 +240,7 @@ export function termsDoc(lang: Lang, legal: PublicLegal): LegalDoc {
       {
         h: "5. Toegestaan gebruik",
         p: [
-          "Je mag de dienst niet scrapen, previews of dossiers niet doorverkopen, daglimieten niet omzeilen en de dienst niet gebruiken voor onwettige doeleinden. Bij misbruik kunnen we de toegang blokkeren.",
+          "Je mag de dienst niet scrapen, dossiers niet doorverkopen, daglimieten niet omzeilen en de dienst niet gebruiken voor onwettige doeleinden. Bij misbruik kunnen we de toegang blokkeren.",
         ],
       },
       {

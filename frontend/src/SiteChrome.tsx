@@ -12,10 +12,12 @@ interface LangProps {
 }
 
 const NAV_LINKS = [
+  { href: "/", key: "nav.screen" },
+  { href: "/workspace", key: "nav.workspace" },
+  { href: "/radar", key: "nav.radar" },
   { href: "/werkwijze", key: "nav.how" },
   { href: "/waarom-gratis", key: "nav.why" },
   { href: "/toegang", key: "nav.pricing" },
-  { href: "/radar", key: "nav.radar" },
 ] as const;
 
 export function LangToggle({ lang, setLang, t }: LangProps) {
@@ -66,7 +68,9 @@ export function Brand({ t, onClick, inverted = false }: { t: TFunc; onClick?: ()
 
 function isActivePath(href: string): boolean {
   const p = window.location.pathname;
+  if (href === "/") return p === "/";
   if (href === "/radar") return p === "/radar" || p.startsWith("/radar/");
+  if (href === "/workspace") return p === "/workspace" || p.startsWith("/workspace/");
   return p === href || p.startsWith(`${href}/`);
 }
 
@@ -91,6 +95,26 @@ export function SiteHeader({ lang, setLang, t, config }: HeaderProps) {
     spaClick(to)(e);
   };
 
+  const heroScroll = () => {
+    document.getElementById("search")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const startScreening = (e: ReactMouseEvent) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    setOpen(false);
+    const go = () => {
+      heroScroll();
+      window.dispatchEvent(new Event("praes:focus-search"));
+    };
+    if (window.location.pathname === "/") {
+      go();
+    } else {
+      navigate("/");
+      window.setTimeout(go, 80);
+    }
+  };
+
   return (
     <header className="site-header">
       <div className="site-container site-header-inner">
@@ -110,8 +134,8 @@ export function SiteHeader({ lang, setLang, t, config }: HeaderProps) {
         </nav>
         <div className="site-header-actions">
           <LangToggle lang={lang} setLang={setLang} t={t} />
-          <a className="site-header-workspace" href="/workspace" onClick={spaClick("/workspace")}>
-            {t("nav.workspace")}
+          <a className="site-header-workspace" href="/" onClick={startScreening}>
+            {t("nav.start")}
           </a>
           <button
             type="button"
@@ -139,8 +163,8 @@ export function SiteHeader({ lang, setLang, t, config }: HeaderProps) {
                 {t(l.key)}
               </a>
             ))}
-            <a className="mobile-nav-workspace" href="/workspace" onClick={closeAnd("/workspace")}>
-              {t("nav.workspace")} <span aria-hidden="true">↗</span>
+            <a className="mobile-nav-workspace" href="/" onClick={startScreening}>
+              {t("nav.start")} <span aria-hidden="true">→</span>
             </a>
           </nav>
         </>
@@ -182,7 +206,6 @@ export function SiteFooter({ t, config }: FooterProps) {
                 {t("footer.prokit")} ↗
               </a>
             )}
-            <a href="/workspace" onClick={spaClick("/workspace")}>{t("footer.workspace")}</a>
           </div>
           <div className="footer-col">
             <h4>{t("footer.more")}</h4>

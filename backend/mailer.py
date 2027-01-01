@@ -47,22 +47,22 @@ def _layout(lang: str, eyebrow: str, title: str, body_html: str) -> str:
     )
     sans = "'Helvetica Neue',Helvetica,Arial,sans-serif"
     return f"""<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-<body style="margin:0;padding:0;background:#f2f0ea;font-family:{sans};color:#141618;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f2f0ea;padding:32px 12px;"><tr><td align="center">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#fbfaf7;border:1px solid #d8d4ca;">
-  <tr><td style="background:#0e0f10;padding:24px 32px;">
+<body style="margin:0;padding:0;background:#f2efe8;font-family:{sans};color:#131517;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f2efe8;padding:32px 12px;"><tr><td align="center">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#f7f5ef;border:1px solid #d9d4c8;">
+  <tr><td style="background:#0c0e10;padding:24px 32px;">
     <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;"><tr>
-      <td width="34" height="34" bgcolor="#f6f4ef" align="center" valign="middle" style="width:34px;height:34px;background:#f6f4ef;color:#0e0f10;font-family:{sans};font-size:19px;font-weight:700;line-height:34px;text-align:center;">P</td>
-      <td style="padding-left:12px;vertical-align:middle;"><div style="font-family:{sans};font-size:22px;font-weight:700;letter-spacing:-0.035em;line-height:1;color:#f6f4ef;">Praes</div></td>
+      <td width="34" height="34" bgcolor="#f4efe4" align="center" valign="middle" style="width:34px;height:34px;background:#f4efe4;color:#0c0e10;font-family:{sans};font-size:19px;font-weight:700;line-height:34px;text-align:center;">P</td>
+      <td style="padding-left:12px;vertical-align:middle;"><div style="font-family:{sans};font-size:22px;font-weight:700;letter-spacing:-0.035em;line-height:1;color:#f4efe4;">Praes</div></td>
     </tr></table>
-    <div style="font-size:9.5px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:rgba(246,244,239,.55);margin-top:14px;">{_esc(eyebrow)}</div>
+    <div style="font-size:9.5px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:rgba(244,239,228,.55);margin-top:14px;">{_esc(eyebrow)}</div>
   </td></tr>
   <tr><td style="padding:34px 32px 16px;">
-    <h1 style="margin:0 0 18px;font-family:{sans};font-weight:700;font-size:22px;line-height:1.15;letter-spacing:-0.03em;color:#0e0f10;">{_esc(title)}</h1>
+    <h1 style="margin:0 0 18px;font-family:{sans};font-weight:700;font-size:22px;line-height:1.15;letter-spacing:-0.03em;color:#0c0e10;">{_esc(title)}</h1>
     {body_html}
   </td></tr>
   <tr><td style="padding:20px 32px 28px;">
-    <div style="border-top:1px solid #d8d4ca;padding-top:16px;font-size:11px;line-height:1.65;color:#64625c;">
+    <div style="border-top:1px solid #d9d4c8;padding-top:16px;font-size:11px;line-height:1.65;color:#5f5b53;">
       <div>{_esc(disc)}</div>
       <div style="margin-top:6px;">{_esc(foot)}</div>
     </div>
@@ -78,7 +78,7 @@ def _p(text: str) -> str:
 def _btn(url: str, label: str) -> str:
     return (
         f'<p style="margin:24px 0 22px;"><a href="{_esc(url)}" '
-        f'style="display:inline-block;background:#0e0f10;color:#f6f4ef;text-decoration:none;font-family:\'Helvetica Neue\',Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;'
+        f'style="display:inline-block;background:#0c0e10;color:#f4efe4;text-decoration:none;font-family:\'Helvetica Neue\',Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;'
         f'letter-spacing:.08em;text-transform:uppercase;padding:14px 24px;">{_esc(label)}</a></p>'
     )
 
@@ -177,7 +177,7 @@ def report_ready_email(order: Dict[str, Any], report_url: str) -> Dict[str, str]
             _p(f"De betaling is ontvangen. Het volledige IC-rapport over <b>{_esc(company)}</b> (KBO {_esc(order.get('formatted_number') or '')}) is gegenereerd en staat klaar.")
             + _p("Wat je krijgt: de gegronde IC one-pager, het weerwoord van de red team, de deterministische financiële scorekaart, de diligence-checklist en de downloads (PDF + Excel).")
             + _btn(report_url, "Open het rapport")
-            + _p(f'<span style="color:#64625c;font-size:13px;">Deze privélink is alleen voor jou: <br/>{_esc(report_url)}</span>'))
+            + _p(f'<span style="color:#5f5b53;font-size:13px;">Deze privélink is alleen voor jou: <br/>{_esc(report_url)}</span>'))
         text = f"Je IC-rapport over {company} staat klaar: {report_url}\nGeen beleggingsadvies. {_legal_footer(lang)}"
     else:
         subject = f"Your IC report on {company} is ready"
@@ -185,7 +185,7 @@ def report_ready_email(order: Dict[str, Any], report_url: str) -> Dict[str, str]
             _p(f"Payment received. The full IC report on <b>{_esc(company)}</b> (KBO {_esc(order.get('formatted_number') or '')}) has been generated and is ready.")
             + _p("Included: the grounded IC one-pager, the red-team critique, the deterministic financial scorecard, the diligence checklist and downloads (PDF + Excel).")
             + _btn(report_url, "Open the report")
-            + _p(f'<span style="color:#64625c;font-size:13px;">This private link is for you only:<br/>{_esc(report_url)}</span>'))
+            + _p(f'<span style="color:#5f5b53;font-size:13px;">This private link is for you only:<br/>{_esc(report_url)}</span>'))
         text = f"Your IC report on {company} is ready: {report_url}\nNot investment advice. {_legal_footer(lang)}"
     return {"subject": subject, "html": html, "text": text}
 
@@ -205,7 +205,7 @@ def radar_digest_email(sub: Dict[str, Any], matches: List[Dict[str, Any]], expor
             + (_ul(lines) if lines else _p("Geen nieuwe matches deze week. Zodra er een bedrijf bijkomt dat aan je filters voldoet, staat het in de volgende editie."))
             + _p("De volledige rangschikking (tot 25 bedrijven, met cijfers en vlaggen) staat in het Excel-bestand.")
             + _btn(export_url, "Download de Excel")
-            + _p('<span style="color:#64625c;font-size:13px;">Je kan je abonnement maandelijks opzeggen via de facturatieportaal-link in je Stripe-receipt of door op deze mail te antwoorden.</span>')
+            + _p('<span style="color:#5f5b53;font-size:13px;">Je kan je abonnement maandelijks opzeggen via de facturatieportaal-link in je Stripe-receipt of door op deze mail te antwoorden.</span>')
         )
         text = f"Wekelijkse Sector Screening: {n} nieuwe matches.\nExcel: {export_url}\n{_legal_footer(lang)}"
     else:
@@ -219,7 +219,7 @@ def radar_digest_email(sub: Dict[str, Any], matches: List[Dict[str, Any]], expor
             + (_ul(lines) if lines else _p("No new matches this week. As soon as a company matches your filters, it will be in the next edition."))
             + _p("The full ranking (up to 25 companies, with figures and flags) is in the Excel file.")
             + _btn(export_url, "Download the Excel")
-            + _p('<span style="color:#64625c;font-size:13px;">Cancel monthly via the billing portal link in your Stripe receipt or by replying to this email.</span>')
+            + _p('<span style="color:#5f5b53;font-size:13px;">Cancel monthly via the billing portal link in your Stripe receipt or by replying to this email.</span>')
         )
         text = f"Weekly Sector Screening: {n} new matches.\nExcel: {export_url}\n{_legal_footer(lang)}"
     html = _layout(lang, "Wekelijkse Sector Screening · €49/mnd" if lang == "nl" else "Weekly Sector Screening · €49/mo", subject, body)

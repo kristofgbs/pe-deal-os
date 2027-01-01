@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
-import PublicSite from "./PublicSite";
+import HomePage from "./HomePage";
 import ReportPage from "./ReportPage";
 import RadarPage from "./RadarPage";
 import LegalPage from "./LegalPage";
@@ -20,7 +20,7 @@ const HASH_ROUTES: Record<string, string> = {
   hoe: "/werkwijze",
   gratis: "/waarom-gratis",
   prijzen: "/toegang",
-  maatwerk: "/toegang#maatwerk",
+  maatwerk: "/toegang",
 };
 
 function initialLang(): Lang {
@@ -36,10 +36,10 @@ function initialLang(): Lang {
 function titleFor(path: string, lang: Lang): string {
   const nl = lang === "nl";
   if (path.startsWith("/workspace")) {
-    if (path.startsWith("/workspace/chat")) return nl ? "Chat — Portaal — Praes" : "Chat — Workspace — Praes";
-    if (path.startsWith("/workspace/approvals")) return nl ? "Approvals — Portaal — Praes" : "Approvals — Workspace — Praes";
-    if (path.startsWith("/workspace/ops")) return nl ? "Ops & Audit — Portaal — Praes" : "Ops & Audit — Workspace — Praes";
-    return nl ? "Dashboard — Portaal — Praes" : "Dashboard — Workspace — Praes";
+    if (path.startsWith("/workspace/chat")) return nl ? "Chat — Praes" : "Chat — Praes";
+    if (path.startsWith("/workspace/approvals")) return nl ? "Approvals — Praes" : "Approvals — Praes";
+    if (path.startsWith("/workspace/ops")) return nl ? "Ops & Audit — Praes" : "Ops & Audit — Praes";
+    return nl ? "Portaal — Praes" : "Workspace — Praes";
   }
   if (path.startsWith("/report/")) return nl ? "IC-dossier — Praes" : "IC dossier — Praes";
   if (path.startsWith("/legal/privacy")) return nl ? "Privacyverklaring — Praes" : "Privacy policy — Praes";
@@ -101,7 +101,7 @@ function Root() {
   };
 
   if (path === "/workspace" || path.startsWith("/workspace/")) {
-    return <App path={path} />;
+    return <App path={path} lang={lang} setLang={setLang} />;
   }
   if (path.startsWith("/report/")) {
     const token = decodeURIComponent(path.slice("/report/".length).split("/")[0] || "");
@@ -123,7 +123,7 @@ function Root() {
   if (path === "/toegang" || path === "/toegang/" || path === "/access") {
     return <AccessPage lang={lang} setLang={setLang} />;
   }
-  return <PublicSite lang={lang} setLang={setLang} />;
+  return <HomePage lang={lang} setLang={setLang} />;
 }
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
