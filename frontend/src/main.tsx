@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 import ReactDOM from "react-dom/client";
-import App from "./App";
 import HomePage from "./HomePage";
 import ReportPage from "./ReportPage";
 import RadarPage from "./RadarPage";
@@ -35,12 +34,6 @@ function initialLang(): Lang {
 
 function titleFor(path: string, lang: Lang): string {
   const nl = lang === "nl";
-  if (path.startsWith("/workspace")) {
-    if (path.startsWith("/workspace/chat")) return nl ? "Chat — Praes" : "Chat — Praes";
-    if (path.startsWith("/workspace/approvals")) return nl ? "Approvals — Praes" : "Approvals — Praes";
-    if (path.startsWith("/workspace/ops")) return nl ? "Ops & Audit — Praes" : "Ops & Audit — Praes";
-    return nl ? "Werkruimte — Praes" : "Workspace — Praes";
-  }
   if (path.startsWith("/report/")) return nl ? "IC-dossier — Praes" : "IC dossier — Praes";
   if (path.startsWith("/legal/privacy")) return nl ? "Privacyverklaring — Praes" : "Privacy policy — Praes";
   if (path.startsWith("/legal/terms")) return nl ? "Algemene voorwaarden — Praes" : "Terms of service — Praes";
@@ -81,12 +74,17 @@ function Root() {
     if (target) navigate(target, { replace: true });
   }, [loc]);
 
+  // Legacy internal workspace routes are no longer part of the public product.
+  useEffect(() => {
+    if (window.location.pathname.startsWith("/workspace")) navigate("/", { replace: true });
+  }, []);
+
   useEffect(() => {
     document.documentElement.lang = lang;
     document.title = titleFor(path, lang);
     const canonical = document.querySelector('link[rel="canonical"]');
     if (canonical) {
-      const clean = path === "/" ? "/" : path.replace(/\/$/, "");
+      const clean = path === "/" || path.startsWith("/workspace") ? "/" : path.replace(/\/$/, "");
       canonical.setAttribute("href", `https://praes.vercel.app${clean}`);
     }
   }, [path, lang]);
@@ -100,9 +98,6 @@ function Root() {
     }
   };
 
-  if (path === "/workspace" || path.startsWith("/workspace/")) {
-    return <App path={path} lang={lang} setLang={setLang} />;
-  }
   if (path.startsWith("/report/")) {
     const token = decodeURIComponent(path.slice("/report/".length).split("/")[0] || "");
     return <ReportPage key={token} token={token} lang={lang} setLang={setLang} />;

@@ -6,7 +6,6 @@ const NL: Record<string, string> = {
   "nav.why": "Waarom gratis",
   "nav.pricing": "Toegang",
   "nav.radar": "Sector Intelligence",
-  "nav.workspace": "Werkruimte",
   "nav.screen": "Screenen",
   "nav.start": "Start screening",
   "nav.langLabel": "Taal",
@@ -60,7 +59,7 @@ const NL: Record<string, string> = {
   "why.structured.text": "Elke analyse wordt gevalideerd tegen een vast schema, gescoord door een transparant deterministisch model en gelogd in een audit trail. De LLM schrijft de duiding; cijfers en vlaggen blijven herleidbaar.",
   "why.stack.tag": "AI-native serverless stack",
   "why.stack.title": "FastAPI · Vercel · cron",
-  "why.stack.text": "Serverless Python (FastAPI) op Vercel, SQLite met Vercel Blob-state, geplande radar-scans via cron, PDF/XLSX-rendering en een open deal workspace — zonder externe SaaS-afhankelijkheid.",
+  "why.stack.text": "Serverless Python (FastAPI) op Vercel, SQLite met Vercel Blob-state, geplande radar-scans via cron, deterministische rapportgeneratie en PDF/XLSX-rendering — volledig gratis, zonder betaalde AI-afhankelijkheid.",
 
   "pricing.eyebrow": "Toegang",
   "pricing.title": "Twee manieren. Volledig gratis.",
@@ -160,7 +159,6 @@ const NL: Record<string, string> = {
   "footer.legal": "Juridisch",
   "footer.privacy": "Privacyverklaring",
   "footer.terms": "Algemene voorwaarden",
-  "footer.workspace": "Werkruimte",
   "footer.why": "Waarom gratis",
   "footer.contact": "Contact",
   "footer.prokit": "Pro Kit voor due diligence",
@@ -188,10 +186,6 @@ const NL: Record<string, string> = {
   "sample.flagText": "De grootste klant staat in voor 38% van de omzet.",
   "sample.note": "Illustratieve weergave van een dossier.",
 
-  "home.workspace.eyebrow": "Werkruimte",
-  "home.workspace.title": "Je werkruimte, altijd open.",
-  "home.workspace.lead": "Pipeline, chat, approvals en audit in één werkruimte.",
-  "home.workspace.link": "Open werkruimte",
 
   "home.overview.eyebrow": "Overzicht",
   "home.overview.title": "Eén systeem voor de hele deal.",
@@ -299,11 +293,6 @@ const NL: Record<string, string> = {
   "footer.keltes": "Keltes.com",
   "footer.mailyen": "Mailyen.com",
 
-  "portal.title": "Portaal",
-  "portal.desc": "",
-  "portal.cta": "Openen",
-  "portal.sent": "",
-  "portal.back": "Terug",
 
   "foot.copyright": "Praes",
 };
@@ -314,7 +303,6 @@ const EN: Record<string, string> = {
   "nav.why": "Why free",
   "nav.pricing": "Access",
   "nav.radar": "Sector Intelligence",
-  "nav.workspace": "Workspace",
   "nav.screen": "Screen",
   "nav.start": "Start screening",
   "nav.langLabel": "Language",
@@ -368,7 +356,7 @@ const EN: Record<string, string> = {
   "why.structured.text": "Every analysis is validated against a strict schema, scored by a transparent deterministic model and logged in an audit trail. The LLM writes the narrative; figures and flags remain traceable.",
   "why.stack.tag": "AI-native serverless stack",
   "why.stack.title": "FastAPI · Vercel · cron",
-  "why.stack.text": "Serverless Python (FastAPI) on Vercel, SQLite with Vercel Blob state, scheduled radar scans via cron, PDF/XLSX rendering and an open deal workspace — with no external SaaS dependency.",
+  "why.stack.text": "Serverless Python (FastAPI) on Vercel, SQLite with Vercel Blob state, scheduled radar scans via cron, deterministic report generation and PDF/XLSX rendering — completely free, with no paid AI dependency.",
 
   "pricing.eyebrow": "Access",
   "pricing.title": "Two ways in. Completely free.",
@@ -468,7 +456,6 @@ const EN: Record<string, string> = {
   "footer.legal": "Legal",
   "footer.privacy": "Privacy policy",
   "footer.terms": "Terms of service",
-  "footer.workspace": "Workspace",
   "footer.contact": "Contact",
   "footer.prokit": "Pro Kit for due diligence",
   "footer.rights": "All rights reserved.",
@@ -495,10 +482,6 @@ const EN: Record<string, string> = {
   "sample.flagText": "The largest customer accounts for 38% of turnover.",
   "sample.note": "Illustrative rendering of a dossier.",
 
-  "home.workspace.eyebrow": "Workspace",
-  "home.workspace.title": "Your workspace, always open.",
-  "home.workspace.lead": "Pipeline, chat, approvals and audit in one workspace.",
-  "home.workspace.link": "Open workspace",
 
   "home.overview.eyebrow": "Overview",
   "home.overview.title": "One system for the whole deal.",
@@ -606,11 +589,6 @@ const EN: Record<string, string> = {
   "footer.keltes": "Keltes.com",
   "footer.mailyen": "Mailyen.com",
 
-  "portal.title": "Workspace",
-  "portal.desc": "",
-  "portal.cta": "Open",
-  "portal.sent": "",
-  "portal.back": "Back",
 
   "foot.copyright": "Praes",
 };

@@ -17,7 +17,6 @@ import { makeT } from "./i18n";
 import type { Lang, PublicConfig } from "./publicTypes";
 import { PageShell } from "./SiteChrome";
 import BrandMark from "./Brand";
-import WorkspacePanel from "./components/WorkspacePanel";
 
 interface Props {
   lang: Lang;
@@ -234,23 +233,6 @@ export default function HomePage({ lang, setLang }: Props) {
           </div>
         </div>
       </div>
-
-      {/* ------------------------------------------------------------- workspace */}
-      <section className="section home-workspace" id="werkruimte">
-        <div className="site-container">
-          <div className="section-head section-head-row">
-            <div>
-              <div className="overline"><span className="rule" /> {t("home.workspace.eyebrow")}</div>
-              <h2 className="serif section-title">{t("home.workspace.title")}</h2>
-              <p className="section-sub">{t("home.workspace.lead")}</p>
-            </div>
-            <a className="text-link" href="/workspace" onClick={spaClick("/workspace")}>
-              {t("home.workspace.link")} <ArrowRight size={14} />
-            </a>
-          </div>
-          <WorkspacePanel mode="embedded" />
-        </div>
-      </section>
 
       {/* --------------------------------------------------------------- overview */}
       <section className="section section-tinted">

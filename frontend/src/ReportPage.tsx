@@ -757,7 +757,6 @@ export default function ReportPage({ token, lang, setLang }: Props) {
             </a>
             <a href="/legal/privacy" onClick={spaClick("/legal/privacy")}>{t("footer.privacy")}</a>
             <a href="/legal/terms" onClick={spaClick("/legal/terms")}>{t("footer.terms")}</a>
-            <a href="/workspace" onClick={spaClick("/workspace")}>{t("footer.workspace")}</a>
           </div>
         </div>
       </footer>

@@ -13,7 +13,6 @@ interface LangProps {
 
 const NAV_LINKS = [
   { href: "/", key: "nav.screen" },
-  { href: "/workspace", key: "nav.workspace" },
   { href: "/radar", key: "nav.radar" },
   { href: "/werkwijze", key: "nav.how" },
   { href: "/waarom-gratis", key: "nav.why" },
@@ -70,7 +69,6 @@ function isActivePath(href: string): boolean {
   const p = window.location.pathname;
   if (href === "/") return p === "/";
   if (href === "/radar") return p === "/radar" || p.startsWith("/radar/");
-  if (href === "/workspace") return p === "/workspace" || p.startsWith("/workspace/");
   return p === href || p.startsWith(`${href}/`);
 }
 
