@@ -8,22 +8,23 @@
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { width: 1200px; height: 630px; overflow: hidden; }
   .canvas { position: relative; width: 1200px; height: 630px; overflow: hidden; display: flex; background: #f2efe8; color: #0c0e10; font-family: 'Inter', Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
-  .left { flex: 1; padding: 52px 60px 46px 64px; display: flex; flex-direction: column; justify-content: space-between; position: relative; }
-  .top { display: flex; align-items: center; justify-content: space-between; }
-  .lockup { display: flex; align-items: center; gap: 13px; }
-  .mark { width: 46px; height: 46px; }
-  .wordmark { font-size: 42px; font-weight: 600; letter-spacing: -0.05em; line-height: 1; }
-  .kicker { font-size: 13px; font-weight: 600; letter-spacing: 0.2em; color: #7a1a21; }
-  .middle { padding-bottom: 6px; }
+  .left { flex: 1; padding: 54px 60px 48px 88px; display: flex; flex-direction: column; justify-content: space-between; position: relative; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+  .lockup { display: flex; align-items: center; gap: 14px; }
+  .mark { width: 48px; height: 48px; }
+  .wordmark { font-size: 44px; font-weight: 600; letter-spacing: -0.05em; line-height: 1; }
+  .kicker { font-size: 14px; font-weight: 600; letter-spacing: 0.2em; color: #7a1a21; }
+  .middle { padding-bottom: 2px; }
   h1 { font-size: 60px; font-weight: 600; letter-spacing: -0.05em; line-height: 1.04; }
   h1 em { font-style: normal; color: #7a1a21; }
-  .sub { margin-top: 18px; font-size: 21px; font-weight: 450; letter-spacing: -0.01em; line-height: 1.42; color: #4e4a42; max-width: 620px; }
-  .bottom { display: flex; align-items: baseline; justify-content: space-between; border-top: 1px solid rgba(12,14,16,0.14); padding-top: 14px; font-size: 14px; font-weight: 500; color: #6b665c; }
+  .sub { margin-top: 20px; font-size: 23px; font-weight: 450; letter-spacing: -0.01em; line-height: 1.42; color: #4e4a42; max-width: 620px; }
+  .sub strong { display: inline-block; margin-top: 2px; font-weight: 600; color: #0c0e10; }
+  .bottom { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; border-top: 1px solid rgba(12,14,16,0.14); padding-top: 16px; font-size: 16px; font-weight: 500; color: #625d54; }
   .bottom .url { color: #0c0e10; font-weight: 600; }
-  .right { width: 350px; background: linear-gradient(165deg, #77181f 0%, #64131a 55%, #570f16 100%); position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; }
-  .right svg.embleem { width: 190px; height: 190px; opacity: 0.97; }
-  .right .edge { position: absolute; inset: 22px; border: 1px solid rgba(244,239,228,0.22); }
-  .right .cap { position: absolute; bottom: 40px; left: 0; right: 0; text-align: center; font-size: 13px; font-weight: 600; letter-spacing: 0.24em; color: rgba(244,239,228,0.58); }
+  .right { width: 360px; background: linear-gradient(165deg, #77181f 0%, #64131a 55%, #570f16 100%); position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+  .right svg.embleem { width: 210px; height: 210px; opacity: 0.97; }
+  .right .edge { position: absolute; inset: 24px; border: 1px solid rgba(244,239,228,0.22); }
+  .right .cap { position: absolute; bottom: 44px; left: 0; right: 0; text-align: center; font-size: 14px; font-weight: 600; letter-spacing: 0.24em; color: rgba(244,239,228,0.62); }
 </style>
 </head>
 <body>
@@ -42,7 +43,7 @@
     </div>
     <div class="middle">
       <h1>Acquisition targets,<br/><em>screened for free.</em></h1>
-      <div class="sub">Public KBO and NBB filings turned into a complete acquisition dossier in seconds. Free, no account.</div>
+      <div class="sub">Public KBO and NBB filings turned into a complete acquisition dossier in seconds.<br/><strong>Free, no account.</strong></div>
     </div>
     <div class="bottom">
       <span class="url">praes.vercel.app</span>

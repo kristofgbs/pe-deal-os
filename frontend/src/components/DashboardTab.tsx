@@ -50,6 +50,14 @@ const STAGE_LABEL: Record<DealStage, string> = {
   portfolio: "Portfolio",
   passed: "Passed",
 };
+const STAGE_CHART_LABEL: Record<DealStage, string> = {
+  sourced: "Sourced",
+  screened: "Screened",
+  dd: "Due diligence",
+  ic: "IC stage",
+  portfolio: "Portfolio",
+  passed: "Passed",
+};
 const STAGE_COLOR: Record<DealStage, string> = {
   sourced: "#c9c4b8",
   screened: "#858075",
@@ -583,7 +591,7 @@ export default function DashboardTab({
             <div>
               <div className="section-title">Praes Radar</div>
               <div className="section-sub">
-                Public storefront · free dossiers, weekly screening and custom leads
+                Public traffic · free dossiers, weekly screening and radar requests
               </div>
             </div>
           </div>
@@ -607,7 +615,7 @@ export default function DashboardTab({
               icon={<Activity size={20} color="#2d5a79" />}
             />
             <KpiCard
-              label="Custom radar leads"
+              label="Radar requests"
               value={business.new_custom_inquiries}
               trend={`${business.custom_inquiries} total`}
               icon={<Mail size={20} color="#855614" />}
@@ -640,7 +648,7 @@ export default function DashboardTab({
                     </div>
                   </div>
                   <div className="label" title={STAGE_LABEL[s]}>
-                    {STAGE_LABEL[s]}
+                    {STAGE_CHART_LABEL[s]}
                   </div>
                 </div>
               );
@@ -674,7 +682,7 @@ export default function DashboardTab({
         </div>
         <div className="search-box" style={{ marginBottom: 12 }}>
           <input
-            placeholder="Search company, sector, region or stage…"
+            placeholder="Search company, sector or stage…"
             value={query}
             onChange={(e: ChangeEvent<HTMLInputElement>) => setQuery(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && fetchData()}
