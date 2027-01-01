@@ -349,7 +349,7 @@ button:disabled { cursor: not-allowed; }
   color: var(--muted);
 }
 
-.section .kpi-grid {
+.workspace-panel .section .kpi-grid {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   margin-bottom: 0;
 }
@@ -1426,7 +1426,7 @@ tr.alert-row td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
 }
 
 @media (max-width: 960px) {
-  .section .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .workspace-panel .section .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .login-shell { grid-template-columns: 1fr; }
   .login-intro {
     min-height: 42vh;
@@ -1446,7 +1446,7 @@ tr.alert-row td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
   .tabs { padding: 0 18px; gap: 22px; }
   .app-body { padding: 22px 18px 44px; }
   .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .section .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .workspace-panel .section .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .memo-grid { grid-template-columns: 1fr; }
   .drawer { width: 100%; }
   .drawer-body { padding: 18px 18px 36px; }
@@ -1812,4 +1812,24 @@ tr.alert-row td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
   .workspace-panel .audit-table td:nth-child(7)::before { content: "Details"; }
   .workspace-panel .audit-table td:nth-child(7) { grid-column: 1 / -1; }
   .workspace-panel .audit-table td.details-cell { max-width: none; overflow: visible; white-space: normal; overflow-wrap: anywhere; }
+}
+
+
+/* Large monitors: the workspace fills the same 1440px grid as the site. */
+@media (min-width: 1700px) {
+  .app-page .site-container { max-width: 1440px; }
+  .workspace-panel .app-body > * { max-width: none; }
+}
+
+
+/* Dashboard root KPI grid (6 metrics) is independent of nested dashboard sections */
+.workspace-panel .app-body > div > .kpi-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); margin-bottom: 38px; }
+@media (max-width: 1280px) {
+  .workspace-panel .app-body > div > .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  .workspace-panel .app-body > div > .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 601px) and (max-width: 900px) {
+  .workspace-panel .app-body > div > .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

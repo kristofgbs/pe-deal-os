@@ -1649,3 +1649,18 @@
 @media (max-width: 640px) {
   .why-portrait { max-width: 240px; }
 }
+
+
+/* --------------------------------------------------------------------------
+   Large monitors: one 1440px editorial grid for header, hero, pages and footer
+   -------------------------------------------------------------------------- */
+@media (min-width: 1700px) {
+  .site-container { max-width: 1440px; }
+  .home-hero-left { padding-left: 32px; }
+  .home-hero-inner { max-width: 860px; }
+  .home-search { max-width: 820px; }
+  .home-hero-foot { max-width: 820px; }
+  .rep-topbar-inner,
+  .rep-doc,
+  .rep-footer-inner { max-width: 1320px; }
+}
