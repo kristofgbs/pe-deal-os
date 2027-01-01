@@ -10,48 +10,28 @@
   .canvas {
     position: relative; width: 1200px; height: 600px; overflow: hidden;
     background:
-      radial-gradient(640px 460px at 94% 4%, rgba(138, 28, 36, 0.08), transparent 70%),
-      #f1eee7;
+      radial-gradient(820px 560px at 100% 0%, rgba(138, 28, 36, 0.06), transparent 65%),
+      #f2efe8;
     color: #0c0e10;
     font-family: 'Inter', Helvetica, Arial, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
-  .radar { position: absolute; right: -150px; top: -60px; width: 760px; height: 760px; }
-  .radar svg { width: 100%; height: 100%; display: block; }
-  .inner { position: absolute; inset: 0; padding: 54px 72px 54px; display: flex; flex-direction: column; justify-content: space-between; }
+  .inner { position: absolute; inset: 0; padding: 52px 72px 44px; display: grid; grid-template-rows: auto 1fr auto; }
   .top { display: flex; align-items: center; justify-content: space-between; }
-  .lockup { display: flex; align-items: center; gap: 20px; }
-  .mark { width: 80px; height: 80px; flex-shrink: 0; }
-  .wordmark { font-size: 76px; font-weight: 600; letter-spacing: -0.05em; line-height: 1; color: #0c0e10; }
-  .free { font-size: 44px; font-weight: 500; letter-spacing: -0.025em; color: #8a1c24; }
-  h1 {
-    font-size: 104px; font-weight: 600; line-height: 0.96; letter-spacing: -0.055em;
-    color: #0c0e10; white-space: nowrap;
-  }
-  .sub { margin-top: 16px; font-size: 42px; font-weight: 500; letter-spacing: -0.028em; color: #55524b; }
-  .sub em { font-style: normal; color: #8a1c24; }
-  .bottom { max-width: 780px; }
+  .lockup { display: flex; align-items: center; gap: 15px; }
+  .mark { width: 54px; height: 54px; }
+  .wordmark { font-size: 50px; font-weight: 600; letter-spacing: -0.05em; line-height: 1; }
+  .kicker { font-size: 16px; font-weight: 600; letter-spacing: 0.18em; color: #77726a; }
+  .middle { align-self: end; padding-bottom: 30px; }
+  h1 { font-size: 78px; font-weight: 600; letter-spacing: -0.05em; line-height: 1.05; }
+  h1 .accent { color: #8a1c24; }
+  .sub { margin-top: 18px; font-size: 27px; font-weight: 450; letter-spacing: -0.015em; color: #4e4a42; }
+  .bottom { display: flex; align-items: baseline; justify-content: space-between; border-top: 1px solid rgba(12,14,16,0.14); padding-top: 15px; font-size: 17px; font-weight: 500; color: #6b665c; }
+  .bottom .url { color: #0c0e10; font-weight: 600; }
 </style>
 </head>
 <body>
 <div class="canvas">
-  <div class="radar">
-    <svg viewBox="0 0 760 760" fill="none" aria-hidden="true">
-      <circle cx="380" cy="380" r="360" stroke="rgba(12,14,16,0.10)" stroke-width="1.2"/>
-      <circle cx="380" cy="380" r="290" stroke="rgba(12,14,16,0.12)" stroke-width="1.2"/>
-      <circle cx="380" cy="380" r="220" stroke="rgba(12,14,16,0.14)" stroke-width="1.2"/>
-      <circle cx="380" cy="380" r="150" stroke="rgba(12,14,16,0.18)" stroke-width="1.4"/>
-      <line x1="20" y1="380" x2="740" y2="380" stroke="rgba(12,14,16,0.09)" stroke-width="1"/>
-      <line x1="380" y1="20" x2="380" y2="740" stroke="rgba(12,14,16,0.09)" stroke-width="1"/>
-      <path d="M380 380 L380 20 A360 360 0 0 1 645 145 Z" fill="rgba(138,28,36,0.06)"/>
-      <path d="M380 380 L380 20" stroke="#8a1c24" stroke-width="2.5"/>
-      <circle cx="482" cy="232" r="19" fill="rgba(138,28,36,0.12)"/>
-      <circle cx="482" cy="232" r="10" fill="#8a1c24"/>
-      <circle cx="482" cy="232" r="16" stroke="#8a1c24" stroke-width="1.6"/>
-      <circle cx="300" cy="470" r="6" fill="#0c0e10"/>
-      <circle cx="560" cy="430" r="7" fill="none" stroke="#8a1c24" stroke-width="1.8"/>
-    </svg>
-  </div>
   <div class="inner">
     <div class="top">
       <div class="lockup">
@@ -62,11 +42,15 @@
         </svg>
         <div class="wordmark">Praes</div>
       </div>
-      <div class="free">Gratis</div>
+      <div class="kicker">M&amp;A SCREENING</div>
+    </div>
+    <div class="middle">
+      <h1><span class="accent">Gratis</span> overname-analyse<br/>van Belgische bedrijven.</h1>
+      <div class="sub">Binnen 10 seconden weet je of een bedrijf een overnamedoelwit is.</div>
     </div>
     <div class="bottom">
-      <h1>M&amp;A Screening</h1>
-      <div class="sub"><em>AI-native</em> voor Belgische bedrijven</div>
+      <span class="url">praes.vercel.app</span>
+      <span>Openbare KBO- en NBB-cijfers · geen account · geen betaling</span>
     </div>
   </div>
 </div>
