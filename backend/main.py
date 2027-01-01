@@ -87,7 +87,7 @@ def _app_password() -> str:
 
 
 def _session_token(password: str) -> str:
-    return hmac.new(password.encode("utf-8"), b"pe-deal-os-session-v1", hashlib.sha256).hexdigest()
+    return hmac.new(password.encode("utf-8"), b"praes-session-v1", hashlib.sha256).hexdigest()
 
 
 def _is_authenticated(request: Request) -> bool:
