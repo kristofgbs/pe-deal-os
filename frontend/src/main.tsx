@@ -39,7 +39,7 @@ function titleFor(path: string, lang: Lang): string {
     if (path.startsWith("/workspace/chat")) return nl ? "Chat — Praes" : "Chat — Praes";
     if (path.startsWith("/workspace/approvals")) return nl ? "Approvals — Praes" : "Approvals — Praes";
     if (path.startsWith("/workspace/ops")) return nl ? "Ops & Audit — Praes" : "Ops & Audit — Praes";
-    return nl ? "Portaal — Praes" : "Workspace — Praes";
+    return nl ? "Werkruimte — Praes" : "Workspace — Praes";
   }
   if (path.startsWith("/report/")) return nl ? "IC-dossier — Praes" : "IC dossier — Praes";
   if (path.startsWith("/legal/privacy")) return nl ? "Privacyverklaring — Praes" : "Privacy policy — Praes";

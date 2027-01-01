@@ -163,7 +163,7 @@ export default function WorkspacePanel({ mode = "route", tab: routeTab, onChange
       <div className="workspace-panel workspace-locked">
         <BrandMark size={34} inverted />
         <div>
-          <strong>Portaal beveiligd</strong>
+          <strong>Werkruimte beveiligd</strong>
           <span>Meld je aan om de werkruimte te openen.</span>
         </div>
         <a className="btn primary" href="/workspace">Aanmelden</a>

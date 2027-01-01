@@ -6,7 +6,7 @@ const NL: Record<string, string> = {
   "nav.why": "Waarom gratis",
   "nav.pricing": "Toegang",
   "nav.radar": "Sector Intelligence",
-  "nav.workspace": "Portaal",
+  "nav.workspace": "Werkruimte",
   "nav.screen": "Screenen",
   "nav.start": "Start screening",
   "nav.langLabel": "Taal",
@@ -160,7 +160,7 @@ const NL: Record<string, string> = {
   "footer.legal": "Juridisch",
   "footer.privacy": "Privacyverklaring",
   "footer.terms": "Algemene voorwaarden",
-  "footer.workspace": "Portaal",
+  "footer.workspace": "Werkruimte",
   "footer.why": "Waarom gratis",
   "footer.contact": "Contact",
   "footer.prokit": "Pro Kit voor due diligence",
@@ -189,9 +189,9 @@ const NL: Record<string, string> = {
   "sample.note": "Illustratieve weergave van een dossier.",
 
   "home.workspace.eyebrow": "Werkruimte",
-  "home.workspace.title": "Je werkruimte, meteen op de homepage.",
-  "home.workspace.lead": "Pipeline, chat, approvals en audit — dezelfde software als het portaal, zonder aparte laag.",
-  "home.workspace.link": "Open portaal",
+  "home.workspace.title": "Je werkruimte, altijd open.",
+  "home.workspace.lead": "Pipeline, chat, approvals en audit in één werkruimte.",
+  "home.workspace.link": "Open werkruimte",
 
   "home.overview.eyebrow": "Overzicht",
   "home.overview.title": "Eén systeem voor de hele deal.",
@@ -496,8 +496,8 @@ const EN: Record<string, string> = {
   "sample.note": "Illustrative rendering of a dossier.",
 
   "home.workspace.eyebrow": "Workspace",
-  "home.workspace.title": "Your workspace, right on the homepage.",
-  "home.workspace.lead": "Pipeline, chat, approvals and audit — the same software as the portal, with no separate layer.",
+  "home.workspace.title": "Your workspace, always open.",
+  "home.workspace.lead": "Pipeline, chat, approvals and audit in one workspace.",
   "home.workspace.link": "Open workspace",
 
   "home.overview.eyebrow": "Overview",

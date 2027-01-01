@@ -12,7 +12,7 @@ interface Props {
 }
 
 const TITLES: Record<WorkspaceTab, { nl: string; en: string }> = {
-  dashboard: { nl: "Portaal", en: "Workspace" },
+  dashboard: { nl: "Werkruimte", en: "Workspace" },
   chat: { nl: "Chat", en: "Chat" },
   approvals: { nl: "Approvals", en: "Approvals" },
   ops: { nl: "Ops & Audit", en: "Ops & Audit" },
