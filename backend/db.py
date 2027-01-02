@@ -23,7 +23,7 @@ def _load_env_files() -> None:
     """Load backend/.env, then repo-root .env, without overriding real env vars.
 
     db.py is the first module every other backend module imports, so this runs
-    before tools.py / model_router.py read their configuration at import time.
+    before the adapters read their configuration at import time.
     """
     here = os.path.dirname(os.path.abspath(__file__))
     for path in (os.path.join(here, ".env"), os.path.join(os.path.dirname(here), ".env")):
@@ -288,7 +288,7 @@ CREATE TABLE IF NOT EXISTS webhook_events (
     status TEXT NOT NULL DEFAULT 'processed'
 );
 
--- Optional CSV seed list for live sector scans (see backend/scripts/import_kbo_seed.py).
+-- Candidate list for weekly sector scans (imported by backend/seed_kbo.py).
 -- Kept separate from the radar tables so provider lookups always stay cheap.
 CREATE TABLE IF NOT EXISTS kbo_seed_enterprises (
     enterprise_number TEXT PRIMARY KEY,

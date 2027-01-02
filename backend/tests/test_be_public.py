@@ -211,7 +211,7 @@ def test_fetch_be_public_handles_missing_company(monkeypatch):
         kbo_adapter._fetch_be_public("099123409")
 
 
-def test_preview_uses_real_public_data_without_mock(monkeypatch):
+def test_full_report_uses_real_public_data_without_mock(monkeypatch):
     calls = []
     get_text, get_json = _public_http_router(calls)
     monkeypatch.setattr(kbo_adapter, "_http_get_text", get_text)
@@ -220,20 +220,20 @@ def test_preview_uses_real_public_data_without_mock(monkeypatch):
     monkeypatch.setenv("MOCK_MODE", "false")
     monkeypatch.setenv("PUBLIC_DATA_MODE", "live")
     monkeypatch.setenv("KBO_PROVIDER", "be_public")
-    monkeypatch.setenv("PUBLIC_REPORT_WRITER", "deterministic")
 
-    r = client.post("/api/public/preview", json={"enterprise_number": "0403.170.701", "lang": "nl"})
+    r = client.post("/api/public/report", json={"enterprise_number": "0403.170.701", "lang": "nl"})
     assert r.status_code == 200, r.text
-    body = r.json()
+    created = r.json()
+    assert created["ok"] is True and created["status"] == "ready"
+    body = client.get(f"/api/public/reports/{created['access_token']}").json()
     assert body["mock_mode"] is False
     assert body["data_source"] == "be_public"
-    assert body["company"]["name"] == "ELECTRABEL"
-    assert body["company"]["formatted_number"] == "0403.170.701"
-    assert body["company"]["region"] == "brussels"
-    assert body["headline"]["year"] == 2025
-    assert body["headline"]["turnover_eur"] == 13083049444.33
-    assert body["headline"]["employees_fte"] == 4261.0
-    assert body["visible_red_flag"] is None or isinstance(body["visible_red_flag"], dict)
+    assert body["report"]["company"]["name"] == "ELECTRABEL"
+    assert body["report"]["company"]["formatted_number"] == "0403.170.701"
+    assert body["report"]["company"]["region"] == "brussels"
+    assert body["report"]["metrics"]["latest"]["year"] == 2025
+    assert body["report"]["metrics"]["latest"]["turnover_eur"] == 13083049444.33
+    assert body["report"]["metrics"]["latest"]["employees_fte"] == 4261.0
     # no mock sample data in real mode
     cfg = client.get("/api/public/config").json()
     assert cfg["mock_public_data"] is False

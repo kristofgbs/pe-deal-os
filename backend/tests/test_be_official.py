@@ -10,7 +10,7 @@ from urllib.parse import quote
 import pytest
 from fastapi.testclient import TestClient
 
-import agents
+import report_writer
 import config
 import kbo_adapter
 import main
@@ -442,17 +442,13 @@ def test_deterministic_writer_is_explicit_and_needs_no_llm(monkeypatch):
     metrics = scoring.compute_metrics(company)
     flags = scoring.generate_red_flags(company, metrics)
 
-    monkeypatch.setenv("PUBLIC_REPORT_WRITER", "deterministic")
-    monkeypatch.setattr(agents, "route_llm", lambda **kwargs: pytest.fail("LLM must not be called"))
-    report = agents.generate_public_ic_report(company, metrics, flags, "nl")
+    report = report_writer.generate_public_ic_report(company, metrics, flags, "nl")
     assert report["_writer"] == "deterministic"
     assert report["_model_tier"] == "deterministic"
     assert report["_mock_mode"] is False
     assert report["verdict_label"] in config.VERDICT_LABELS["nl"]
     assert scoring.validate_report_grounding(report, company, metrics, flags, "nl") == []
 
-    monkeypatch.setenv("PUBLIC_REPORT_WRITER", "llm")
-    assert config.public_report_writer() == "llm"
 
 
 def test_public_config_reports_free_mode_honestly(monkeypatch):
@@ -461,7 +457,6 @@ def test_public_config_reports_free_mode_honestly(monkeypatch):
     monkeypatch.setenv("PUBLIC_DATA_MODE", "live")
     monkeypatch.delenv("STRIPE_SECRET_KEY", raising=False)
     monkeypatch.delenv("STRIPE_SECRET_KEY_FALLBACK", raising=False)
-    monkeypatch.setenv("PUBLIC_REPORT_WRITER", "deterministic")
     r = client.get("/api/public/config")
     assert r.status_code == 200
     body = r.json()

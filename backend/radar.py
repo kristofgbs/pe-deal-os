@@ -1,9 +1,8 @@
 """Weekly sector radar: scan public Belgian data, score, dedupe, build Excel, email.
 
-Runs from the orchestrator scheduler (registered job name 'weekly_sector_radar'),
-from the Vercel cron endpoint /api/cron/radar, or inline when a free subscription
-is created. Results are always stored on the subscription so the in-page radar
-view (and its Excel export) keeps working even when no email is sent.
+Runs from the Vercel cron endpoint /api/cron/radar or inline when a free
+subscription is created. Results are stored on the subscription so the in-page
+radar view and its Excel export keep working without email.
 
 Every candidate is scanned once: evaluated companies (match or no match) are
 recorded in sent_enterprises_json, so weekly runs walk through the seed list
@@ -14,7 +13,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
@@ -23,12 +21,10 @@ from typing import Any, Dict, List, Optional, Tuple
 import config
 import db
 import kbo_adapter
-import mailer
 import reports
 import scoring
 
 MAX_MATCHES = 25
-_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _run_lock = threading.Lock()
 
 
@@ -209,21 +205,6 @@ def run_for_subscription(
     token = sub.get("access_token")
     export_url = f"{config.base_url()}/api/public/radar/exports/{token}" if token else ""
 
-    # Email is optional: the free radar always shows results in-page (and via the
-    # tokenised Excel export), so no address is needed.
-    email = str(sub.get("email") or "").strip()
-    email_status = "not_requested"
-    email_error: Optional[str] = None
-    if email and _EMAIL_RE.match(email) and len(email) <= 254:
-        try:
-            tpl = mailer.radar_digest_email(sub, matches, export_url, meta)
-            res = mailer.send_email(email, tpl["subject"], tpl["html"], tpl["text"], kind="radar_digest")
-            email_status = res.get("status", "error")
-        except Exception as exc:
-            email_status = "error"
-            email_error = str(exc)[:300]
-            db.audit_log(actor="weekly_sector_radar", action="email_error", sensitivity="public", details={"subscription_id": sub["id"], "kind": "radar_digest", "error": email_error})
-
     next_run = now + timedelta(days=7)
     updated_fields: Dict[str, Any] = {
         "last_run_at": now.isoformat(),
@@ -244,7 +225,7 @@ def run_for_subscription(
         details={
             "subscription_id": sub["id"], "region": region, "sector_nace_codes": codes,
             "candidates_scanned": scanned, "new_matches": len(matches), "errors": errors,
-            "email_status": email_status, "mock_mode": bool(meta["mock_mode"]),
+            "mock_mode": bool(meta["mock_mode"]),
             "next_run_at": next_run.isoformat(), "trigger": trigger,
         },
     )
@@ -253,8 +234,6 @@ def run_for_subscription(
         "candidates_scanned": scanned,
         "new_matches": len(matches),
         "errors": errors,
-        "email_status": email_status,
-        "email_error": email_error,
         "export_path": rel_path,
         "matches": matches,
         "next_run_at": next_run.isoformat(),
@@ -284,13 +263,3 @@ def run_due_subscriptions(now: Optional[datetime] = None) -> List[Dict[str, Any]
     finally:
         _run_lock.release()
     return results
-
-
-def run_weekly_radar(deal_id: Optional[int] = None) -> Dict[str, Any]:
-    """Orchestrator-registered job entry point (agent_name='weekly_sector_radar')."""
-    results = run_due_subscriptions()
-    return {
-        "agent": "weekly_sector_radar",
-        "results": results,
-        "trace": {"steps": [{"subscriptions_processed": len(results), "new_matches": sum(int(r.get("new_matches") or 0) for r in results)}]},
-    }

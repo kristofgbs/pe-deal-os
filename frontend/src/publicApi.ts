@@ -1,13 +1,12 @@
 /**
  * Fetch helpers for the public Praes radar API.
- * Uses the same /api base as the workspace; never sends prices or amounts.
+ * Never sends prices or amounts.
  */
 
 import type { MouseEvent as ReactMouseEvent } from "react";
 import type {
   FreeReportResponse,
   Lang,
-  PreviewResponse,
   PublicConfig,
   PublicReportResponse,
   RadarCreateResponse,
@@ -80,11 +79,6 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 
 export const publicApi = {
   config: () => request<PublicConfig>("/api/public/config"),
-  preview: (enterprise_number: string, lang: Lang) =>
-    request<PreviewResponse>("/api/public/preview", {
-      method: "POST",
-      body: JSON.stringify({ enterprise_number, lang }),
-    }),
   createReport: (payload: { enterprise_number: string; lang: Lang }) =>
     request<FreeReportResponse>("/api/public/report", {
       method: "POST",
@@ -104,11 +98,6 @@ export const publicApi = {
       body: JSON.stringify(payload),
     }),
   radar: (token: string) => request<RadarViewResponse>(`/api/public/radar/${encodeURIComponent(token)}`),
-  inquiry: (payload: { name: string; firm?: string; email: string; criteria_text: string; lang: Lang }) =>
-    request<{ ok: boolean; inquiry_id: number; message: string }>("/api/public/inquiries/custom-radar", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    }),
   report: (token: string) => request<PublicReportResponse>(`/api/public/reports/${encodeURIComponent(token)}`),
 };
 

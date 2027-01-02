@@ -1,4 +1,4 @@
-"""Central configuration for the public Praes radar + the internal deal workspace.
+"""Central configuration for the free public Praes product.
 
 Everything is read from environment variables at call time, so `.env`, tests and
 Docker overrides all behave predictably. No secrets are ever hardcoded here.
@@ -178,41 +178,16 @@ def base_url() -> str:
     return (env("APP_BASE_URL", "http://127.0.0.1:8000").strip() or "http://127.0.0.1:8000").rstrip("/")
 
 
-def stripe_secret_key() -> str:
-    return env("STRIPE_SECRET_KEY", "").strip()
 
 
-def stripe_webhook_secret() -> str:
-    return env("STRIPE_WEBHOOK_SECRET", "").strip()
 
 
-def stripe_price_report() -> str:
-    return env("STRIPE_PRICE_ID_REPORT", "").strip()
 
-
-def stripe_price_radar_weekly() -> str:
-    return env("STRIPE_PRICE_ID_RADAR_WEEKLY", "").strip()
-
-
-def stripe_billing_portal_return_url() -> str:
-    return env("STRIPE_BILLING_PORTAL_RETURN_URL", "").strip() or f"{base_url()}/"
-
-
-def stripe_configured() -> bool:
-    return bool(stripe_secret_key() and stripe_price_report() and stripe_price_radar_weekly())
-
-
-def stripe_enabled_for_public_config() -> bool:
-    """What the storefront should tell visitors: can they pay by card here?"""
-    return not mock_mode() and stripe_configured()
 
 
 def cache_ttl_hours() -> float:
     return max(0.0, float_env("CACHE_TTL_HOURS", 24.0))
 
-
-def preview_rate_limit() -> int:
-    return max(1, int_env("PREVIEW_RATE_LIMIT_PER_IP_PER_DAY", 10))
 
 
 def report_rate_limit() -> int:
@@ -235,9 +210,6 @@ def trust_proxy_headers() -> bool:
     return flag("TRUST_PROXY_HEADERS", "false")
 
 
-def app_password() -> str:
-    return env("APP_PASSWORD", "")
-
 
 # --------------------------------------------------------------------------- #
 # legal / footer info (all optional placeholders, rendered on the site)
@@ -251,21 +223,8 @@ def legal_info() -> Dict[str, str]:
     }
 
 
-def pro_kit_url() -> str:
-    return env("PRO_KIT_URL", "").strip()
 
 
-def owner_notify_email() -> str:
-    return env("OWNER_NOTIFY_EMAIL", "").strip()
-
-
-def email_from() -> str:
-    return env("EMAIL_FROM", "noreply@yourdomain.be").strip() or "noreply@yourdomain.be"
-
-
-def email_provider() -> str:
-    value = env("EMAIL_PROVIDER", "mock").strip().lower()
-    return value if value in ("mock", "resend", "smtp") else "mock"
 
 
 # --------------------------------------------------------------------------- #
@@ -294,7 +253,3 @@ def nbb_api_base_url() -> str:
     return (env("NBB_API_BASE_URL", "").strip() or "https://ws.cbso.nbb.be").rstrip("/")
 
 
-def public_report_writer() -> str:
-    """'llm' (default) or explicitly 'deterministic' (no model key needed)."""
-    value = env("PUBLIC_REPORT_WRITER", "llm").strip().lower()
-    return value if value in ("llm", "deterministic") else "llm"

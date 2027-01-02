@@ -37,9 +37,8 @@ export interface PublicConfig {
   public_data_mode: string;
   mock_public_data: boolean;
   data_provider: string;
-  checkout_mode: "free" | "mock" | "stripe" | "unavailable";
-  free_mode?: boolean;
-  stripe_enabled: boolean;
+  checkout_mode: "free";
+  free_mode: boolean;
   pricing: {
     report_eur: number;
     radar_weekly_eur: number;
@@ -50,7 +49,6 @@ export interface PublicConfig {
   presets: SectorPreset[];
   regions: RegionOption[];
   sample_companies: SampleCompany[];
-  pro_kit_url: string;
   legal: PublicLegal;
   verdict_labels: Record<Lang, string[]>;
   disclaimer: Record<Lang, string>;
@@ -62,7 +60,7 @@ export interface NaceCode {
   description?: string | null;
 }
 
-export interface PreviewCompany {
+export interface CompanyBase {
   enterprise_number: string;
   formatted_number: string | null;
   name: string;
@@ -78,37 +76,12 @@ export interface PreviewCompany {
   fetched_at: string | null;
 }
 
-export interface Headline {
-  year: number | null;
-  turnover_eur: number | null;
-  net_income_eur: number | null;
-  equity_eur: number | null;
-  net_margin_pct: number | null;
-  employees_fte: number | null;
-  filing_date: string | null;
-  filing_model: string | null;
-}
-
-export interface PreviewRedFlag {
+export interface RedFlag {
   code: string;
   severity: "high" | "medium" | "low" | string;
   title: string;
   evidence: string;
   year: number | null;
-}
-
-export interface PreviewResponse {
-  lang: Lang;
-  mock_mode: boolean;
-  data_source: string;
-  company: PreviewCompany;
-  headline: Headline;
-  score: { total: number; band: string };
-  visible_red_flag: PreviewRedFlag | null;
-  locked_red_flag_count: number;
-  locked_sections: string[];
-  pricing: { report_eur: number; currency: string };
-  disclaimer: string;
 }
 
 export interface FreeReportResponse {
@@ -190,8 +163,6 @@ export interface RadarViewResponse {
 
 /* ----------------------------- full report ----------------------------- */
 
-export interface RedFlag extends PreviewRedFlag {}
-
 export interface ScoreItem {
   key: string;
   label: string;
@@ -268,7 +239,7 @@ export interface ManagementRole {
   [key: string]: unknown;
 }
 
-export interface ReportCompany extends PreviewCompany {
+export interface ReportCompany extends CompanyBase {
   postal_code?: string | null;
   management_roles?: ManagementRole[];
   recent_gazette_events?: GazetteEvent[];

@@ -7,7 +7,7 @@
     Built by <a href="https://www.linkedin.com/in/kristofgb/"><b>Kristof Gombosuren</b></a>
   </p>
   <p>
-    <img alt="tests" src="https://img.shields.io/badge/tests-78%20passing-15803d?style=flat-square" />
+    <img alt="tests" src="https://img.shields.io/badge/tests-37%20passing-15803d?style=flat-square" />
     <img alt="price" src="https://img.shields.io/badge/price-%E2%82%AC0%20forever-7a1a21?style=flat-square" />
     <img alt="account" src="https://img.shields.io/badge/account-none-0c0e10?style=flat-square" />
     <img alt="data" src="https://img.shields.io/badge/data-KBO%20%C2%B7%20NBB-7a1a21?style=flat-square" />
@@ -65,7 +65,7 @@ Live: **https://praes.vercel.app**
 ## Free by design
 
 - **€0, no account, no payment, no credit card, no email.** No Stripe, no subscriptions, no tracking cookies.
-- **No paid AI dependency.** The public product uses deterministic scoring and the deterministic report writer. The repository also keeps experimental agent modules (multi-agent orchestration, RAG, structured outputs, evals, append-only audit trail) for research and tests, but they are not linked in the public UI and no paid model is required.
+- **No paid AI dependency.** Scoring and every word of the dossier are deterministic Python. No model endpoint, account or API key is ever called.
 - **Only public data** from KBO/BCE (FOD Economie) and annual accounts filed with the National Bank of Belgium.
 - **Rate-limited and private by default** — Hashed-IP daily limits for dossiers and radar screenings; report permalinks use unguessable tokens.
 - **Legal pages included** — `/legal/privacy` and `/legal/terms`.
@@ -107,7 +107,7 @@ Live: **https://praes.vercel.app**
 | Backend | Python 3.11+, FastAPI, SQLite, deterministic scoring and report composer, ReportLab/openpyxl |
 | Hosting | Vercel serverless Python function serving `frontend/dist` + API; private Vercel Blob store for state and generated files |
 | Radar | Vercel cron → `/api/cron/radar`, seeded KBO/NBB candidates, Excel export |
-| Quality | 78 pytest checks, TypeScript strict check, production build, responsive audit from 320px to 2560px |
+| Quality | 37 pytest checks, TypeScript strict check, production build, responsive audit from 320px to 2560px |
 
 ## Project layout
 
@@ -115,26 +115,24 @@ Live: **https://praes.vercel.app**
 api/index.py                 # Vercel serverless entry point
 vercel.json                  # Rewrites, function config, cron
 backend/
-  main.py                    # FastAPI app: public routes, report/radar, legacy modules, SPA fallback
+  main.py                    # Public FastAPI routes + SPA fallback
   config.py                  # Environment, sector presets, regions, limits
-  db.py                      # SQLite schema, caching, rate limits, audit log
-  kbo_adapter.py             # Public KBO/BCE + NBB providers (be_public, be_official, mock, custom_http)
-  scoring.py                 # Deterministic metrics, Acquisition Fit Score, red flags, grounding checks
-  reports.py                 # Report payload, PDF (ReportLab) and Excel (openpyxl) generation
-  billing.py                 # Free report/radar fulfilment; legacy checkout helpers
-  radar.py                   # Weekly screening, dedupe, Excel export, optional digest email
-  mailer.py                  # Optional email provider (mock by default)
+  db.py                      # SQLite schema, cache, rate limits, audit log
+  kbo_adapter.py             # Public KBO/BCE + NBB providers
+  scoring.py                 # Deterministic metrics, score, red flags, grounding checks
+  report_writer.py           # Deterministic, grounded dossier copy
+  reports.py                 # PDF (ReportLab) and Excel (openpyxl) generation
+  public_services.py         # Free dossier creation + weekly sector screening
+  radar.py                   # Screening scan, dedupe, Excel export
+  seed_kbo.py                # Bundled candidate list import
+  seed_data/                 # Public-company candidate CSV for weekly scans
   blob_sync.py               # Vercel Blob state mirroring
-  run.py                     # One-command local launcher
-  agents.py · orchestrator.py · model_router.py · tools.py · seed.py
-                             # Experimental agent/RAG pipeline retained for tests and research
-  tests/                     # 78 pytest checks
+  run.py                     # Local launcher
+  tests/                     # 37 pytest checks
 frontend/
-  src/
+  src/                       # React 18 + TypeScript + Vite
     main.tsx                 # SPA router, canonical URLs, language
-    HomePage.tsx             # Screening hero + overview + maker strip
-    ReportPage.tsx           # Dossier view, downloads, print layout
-    RadarPage.tsx · RadarForm.tsx
+    HomePage.tsx · ReportPage.tsx · RadarPage.tsx · RadarForm.tsx
     HowItWorksPage.tsx · WhyFreePage.tsx · AccessPage.tsx · LegalPage.tsx
     SiteChrome.tsx · Brand.tsx · ReportCheckoutModal.tsx
     i18n.ts · legalContent.ts · publicApi.ts · publicTypes.ts
@@ -142,11 +140,10 @@ frontend/
   public/                    # Fonts, photos, brand images, favicon, robots, sitemap
   dist/                      # Prebuilt UI served by the backend (committed)
 docs/
-  brand/                     # Cover artwork, social preview, LinkedIn project image, logos
-  screenshots/               # Current site screenshots used in this README
-DEPLOY.md · PRESENTATION.md · README.md
+  social-preview.png         # GitHub / social cover
+  screenshots/               # Current site screenshots
+DEPLOY.md · README.md
 ```
-
 ## Local development
 
 Requires **Python 3.11+**; Node.js only when rebuilding the frontend.
@@ -174,17 +171,17 @@ Key environment variables for production: `APP_ENV=production`, `MOCK_MODE=false
 ## Verify
 
 ```bash
-cd backend && .venv/bin/python -m pytest tests -q        # 78 passed
+cd backend && .venv/bin/python -m pytest tests -q        # 37 passed
 cd frontend && npx tsc --noEmit && npm run build        # type check + production build
 ```
 
-Live checks cover: dossier creation, PDF/Excel downloads (valid PDF and XLSX), weekly screening with live public data (10 matches, €0, zero errors), all routes returning 200, and responsive overflow checks at 320, 360, 390, 430, 768, 820, 1024, 1280, 1440, 1920 and 2560 px.
+Live checks cover: dossier creation, PDF/Excel downloads (valid PDF and XLSX), weekly screening with live public data (€0, zero errors), all routes returning 200, and responsive overflow checks at 320, 360, 390, 430, 768, 820, 1024, 1280, 1440, 1920 and 2560 px.
 
 ## Notes
 
 - **Live provider** — production uses `KBO_PROVIDER=be_public`, which reads the free official KBO/BCE page and NBB consultation; no key or subscription is needed.
 - **Score recency** — the Acquisition Fit Score includes a filing-recency component (a current-year filing scores higher than a two-year-old one), so scores can shift slightly as the calendar year rolls over.
-- **No paid services** — Stripe, email providers and model endpoints are optional legacy settings and are not required for any public feature.
+- **No paid services** — the app has no payments, email provider or model endpoint configured. Every public feature is deterministic and free.
 - **Maker** — Praes is built by [Kristof Gombosuren](https://www.linkedin.com/in/kristofgb/). Questions or feedback are welcome on LinkedIn.
 
 <div align="center">

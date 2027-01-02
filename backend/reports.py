@@ -223,7 +223,7 @@ def source_label(source: Any) -> str:
 
 def build_report_payload(order_id: str, company: Dict[str, Any], lang: str = "nl", mock_mode: bool = False) -> Dict[str, Any]:
     """Compute all facts deterministically, then get validated prose."""
-    import agents  # local import avoids a module import cycle at load time
+    import report_writer
 
     lang = "en" if lang == "en" else "nl"
     metrics = scoring.compute_metrics(company)
@@ -231,7 +231,7 @@ def build_report_payload(order_id: str, company: Dict[str, Any], lang: str = "nl
     flags = scoring.localize_red_flags(raw_flags, lang)
     score = scoring.localize_score(scoring.acquisition_score(company, metrics, raw_flags), lang)
     questions = scoring.generate_diligence_questions(raw_flags, lang)
-    llm = agents.generate_public_ic_report(company, metrics, raw_flags, lang)
+    llm = report_writer.generate_public_ic_report(company, metrics, raw_flags, lang)
 
     company_public = {
         k: company.get(k)

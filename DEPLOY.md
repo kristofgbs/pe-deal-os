@@ -1,6 +1,6 @@
 # Deploying Praes
 
-Praes runs in production as **one Vercel serverless Python function** serving the prebuilt React UI (`frontend/dist`) and the FastAPI API. SQLite state and generated PDF/XLSX files are mirrored to a private Vercel Blob store. There is no Stripe, no paid AI endpoint and no required email provider.
+Praes runs in production as **one Vercel serverless Python function** serving the prebuilt React UI (`frontend/dist`) and the FastAPI API. SQLite state and generated PDF/XLSX files are mirrored to a private Vercel Blob store. There are no payments, no email provider and no AI endpoint to configure.
 
 Live deployment: **https://praes.vercel.app**
 
@@ -20,7 +20,7 @@ Live deployment: **https://praes.vercel.app**
 | `PE_DB_PATH` | `/tmp/praes-data/pe_os.db` | Writable SQLite path |
 | `CRON_SECRET` | optional secret | Required only if `/api/cron/radar` is called manually outside Vercel cron |
 
-Public pricing is always €0 (`free_mode: true`, all prices 0). Leave Stripe variables and model endpoints empty.
+Public pricing is always €0 (`free_mode: true`, all prices 0).
 
 ## Vercel setup
 
@@ -32,7 +32,7 @@ Public pricing is always €0 (`free_mode: true`, all prices 0). Leave Stripe va
 
 ```bash
 cd frontend && npx tsc --noEmit && npm run build
-cd ../backend && PYTHONPATH=. .venv/bin/pytest tests -q
+cd ../backend && PYTHONPATH=. .venv/bin/pytest tests -q   # 37 passing
 cd .. && git add -A && git commit -m "…" && git push origin main
 vercel deploy --prod --yes
 ```
@@ -78,14 +78,10 @@ curl -s -X POST https://praes.vercel.app/api/public/radar \
 
 Defaults are mock mode with zero keys. To run local with live public data, set `MOCK_MODE=false`, `PUBLIC_DATA_MODE=live`, `KBO_PROVIDER=be_public`, `PUBLIC_REPORT_WRITER=deterministic` in `.env`.
 
-## Legacy modules
-
-`backend/agents.py`, `orchestrator.py`, `model_router.py`, `tools.py`, `billing.py` and `seed.py` remain for research and the 78-test suite. They are not linked in the public UI, require no production configuration, and never charge or email anyone. `/workspace` redirects to `/`.
-
 ## Notes
 
 - Rate limits: `REPORT_RATE_LIMIT_PER_IP_PER_DAY` (default 25) and `RADAR_RATE_LIMIT_PER_IP_PER_DAY` (default 10) per hashed IP.
 - Legal pages read `COMPANY_LEGAL_NAME`, `COMPANY_VAT`, `COMPANY_ADDRESS` and `SUPPORT_EMAIL`; set them in Vercel env.
 - No raw IP addresses are stored; only salted hashes for daily limits.
 - The score includes a filing-recency component, so scores can change slightly when the calendar year rolls over.
-- The public product uses no Stripe, no paid model endpoint and no email provider by default.
+- The public product uses no payments, no model endpoint and no email provider.

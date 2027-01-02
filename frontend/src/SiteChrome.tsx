@@ -199,11 +199,6 @@ export function SiteFooter({ t, config }: FooterProps) {
                 {t(l.key)}
               </a>
             ))}
-            {config?.pro_kit_url && (
-              <a href={config.pro_kit_url} target="_blank" rel="noopener noreferrer">
-                {t("footer.prokit")} ↗
-              </a>
-            )}
           </div>
           <div className="footer-col">
             <h4>{t("footer.more")}</h4>

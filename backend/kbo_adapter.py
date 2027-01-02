@@ -2272,7 +2272,7 @@ def search_companies(
     """Return candidate enterprises for the weekly radar.
 
     - mock provider: filters the mock fixtures by NACE prefix and region.
-    - live providers: reads the imported KBO seed list (backend/scripts/import_kbo_seed.py)
+    - live providers: reads the imported KBO seed list (backend/seed_kbo.py)
       so sector scans do not burn API quota, then callers fetch profiles per candidate.
     """
     provider = _provider_used()

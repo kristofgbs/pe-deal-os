@@ -12,7 +12,7 @@ import kbo_adapter
 import main
 import radar
 import scoring
-import seed
+import seed_kbo
 
 client = TestClient(main.app)
 
@@ -27,7 +27,6 @@ def _mock_env(monkeypatch, **extra):
     monkeypatch.setenv("APP_ENV", "development")
     monkeypatch.setenv("EMAIL_PROVIDER", "mock")
     monkeypatch.setenv("PRAES_SYNC_FULFILMENT", "1")
-    monkeypatch.setenv("PUBLIC_REPORT_WRITER", "deterministic")
     monkeypatch.setenv("REPORT_RATE_LIMIT_PER_IP_PER_DAY", "50")
     monkeypatch.setenv("RADAR_RATE_LIMIT_PER_IP_PER_DAY", "50")
     monkeypatch.delenv("CRON_SECRET", raising=False)
@@ -84,11 +83,9 @@ def test_free_report_without_payment_or_email(monkeypatch, tmp_path):
     xlsx = client.get(vb["downloads"]["xlsx"])
     assert xlsx.status_code == 200 and xlsx.content[:2] == b"PK"
 
-    logs = client.get("/api/audit-logs?limit=40").json()
+    logs = db.get_audit_logs(limit=40)
     assert any(row["action"] == "free_report_requested" for row in logs)
     assert any(row["action"] == "report_ready" for row in logs)
-    # No email was requested for a free report without an address.
-    assert not any(row["action"] == "email_draft_only" and "report_ready" in row["details_json"] for row in logs)
 
 
 def test_free_report_provider_error_is_reported(monkeypatch, tmp_path):
@@ -127,7 +124,6 @@ def test_free_radar_without_payment_or_email(monkeypatch, tmp_path):
     assert client.post("/api/public/radar", json={"sector_nace_codes": [], "region": "flanders"}).status_code == 400
     assert client.post("/api/public/radar", json={"sector_nace_codes": ["hvac"], "region": "mars"}).status_code == 400
     assert client.post("/api/public/radar", json={"sector_nace_codes": ["hvac"], "region": "flanders", "min_equity_eur": -5}).status_code == 400
-    assert client.post("/api/public/radar", json={"sector_nace_codes": ["hvac"], "region": "flanders", "email": "nope"}).status_code == 400
 
     r = client.post("/api/public/radar", json={
         "sector_nace_codes": ["hvac"], "region": "flanders", "lang": "nl", "company_name": "Free Fund",
@@ -174,11 +170,9 @@ def test_free_radar_without_payment_or_email(monkeypatch, tmp_path):
     assert res["candidates_scanned"] == 0
     assert db.get_radar_subscription(sub["id"])["sent_enterprises"] == [VANDERMEER]
 
-    # emails are optional: none were sent/drafted without an address
-    logs = client.get("/api/audit-logs?limit=60").json()
+    logs = db.get_audit_logs(limit=60)
     assert any(row["action"] == "free_radar_created" for row in logs)
     assert any(row["action"] == "radar_run" for row in logs)
-    assert not any(row["action"] == "email_draft_only" and json.loads(row["details_json"]).get("kind") == "radar_digest" for row in logs)
 
 
 def reports_resolve(rel_path):
@@ -277,7 +271,7 @@ def test_ensure_kbo_seed_imports_bundled_csv_once(monkeypatch):
     with db._lock, db._connect() as conn:
         before = conn.execute("SELECT COUNT(*) AS c FROM kbo_seed_enterprises").fetchone()["c"]
     assert before == 0
-    imported = seed.ensure_kbo_seed()
+    imported = seed_kbo.ensure_kbo_seed()
     assert imported > 1000
     with db._lock, db._connect() as conn:
         count = conn.execute("SELECT COUNT(*) AS c FROM kbo_seed_enterprises").fetchone()["c"]
@@ -285,7 +279,7 @@ def test_ensure_kbo_seed_imports_bundled_csv_once(monkeypatch):
     assert count == imported and bad == 0
     hvac_flanders = db.search_kbo_seed(["4322"], region="flanders", limit=50)
     assert hvac_flanders and all(r["nace_code"].startswith("4322") and r["region"] == "flanders" for r in hvac_flanders)
-    assert seed.ensure_kbo_seed() == 0  # idempotent when the table has rows
+    assert seed_kbo.ensure_kbo_seed() == 0  # idempotent when the table has rows
     monkeypatch.setenv("MOCK_MODE", "false")
     monkeypatch.setenv("PUBLIC_DATA_MODE", "live")
     monkeypatch.setenv("KBO_PROVIDER", "be_public")
