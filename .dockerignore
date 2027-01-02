@@ -1,0 +1,12 @@
+.git
+.gitignore
+.env
+.env.*
+.logs
+**/__pycache__
+**/.pytest_cache
+**/.venv
+backend/pe_os.db*
+frontend/node_modules
+docs
+.DS_Store

@@ -112,8 +112,9 @@ Live: **https://praes.vercel.app**
 ## Project layout
 
 ```text
-api/index.py                 # Vercel serverless entry point
+api/index.py                 # Vercel Python entry point
 vercel.json                  # Rewrites, function config, cron
+Dockerfile                   # Container image used by the Vercel project
 backend/
   main.py                    # Public FastAPI routes + SPA fallback
   config.py                  # Environment, sector presets, regions, limits
